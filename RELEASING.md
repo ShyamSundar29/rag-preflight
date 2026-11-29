@@ -11,8 +11,10 @@ packages remain source examples in this repository.
    other external system. Never store a replacement key in this repository.
 3. In GitHub, create environments named `testpypi` and `pypi`. Configure a required
    reviewer on `pypi` so production publication needs explicit approval.
-4. Register this repository and `.github/workflows/release.yml` as a Trusted
-   Publisher on TestPyPI and PyPI. No long-lived repository token is required.
+4. Before merging the rename, register the pending Trusted Publisher on
+   production PyPI to check that it accepts `rag-ingestion-preflight`. Then
+   register the same distribution on TestPyPI using its own environment.
+   No long-lived repository token is required.
 
 Repository visibility, provider-key revocation, PyPI account configuration and
 GitHub environment reviewers are account-side actions and cannot be established
@@ -30,8 +32,8 @@ by a source commit.
    and source distribution.
 5. After review, replace the old staging-only `v0.1.0` tag with an annotated
    tag on the approved commit. The old tag builds the former distribution name.
-   The release workflow builds once,
-   publishes that artifact to TestPyPI, installs and smoke-tests it, and then waits
+   The release workflow builds once, publishes the artifacts to TestPyPI,
+   checks installation and CLI behavior, and then waits
    at the protected `pypi` environment before publishing the same artifact to PyPI.
 6. Approve the `pypi` job only after checking the TestPyPI project page and smoke
    results. Cancel it if the metadata, README or installation is wrong.
@@ -41,4 +43,7 @@ by a source commit.
    source distribution and SHA-256 checksums.
 
 PyPI versions are release artifacts. Fix a failed candidate before approving the
-production environment; do not overwrite or silently replace a published file.
+production environment. If a smoke check fails for a transient reason and the
+TestPyPI artifacts are correct, rerun the failed check. If a fix requires
+rebuilding and uploading files whose names have already been used on TestPyPI,
+use a new version.

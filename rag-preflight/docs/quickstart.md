@@ -1,9 +1,21 @@
 # Quickstart (0.1.0)
 
-Install from the local wheel; there is no published release:
+Once version 0.1.0 is available on PyPI, install it with:
 
 ```sh
-python -m pip install --force-reinstall --no-deps /path/to/rag_ingestion_preflight-0.1.0-py3-none-any.whl
+python -m pip install rag-ingestion-preflight
+```
+
+To try a checkout before publication, build the wheel from the library directory
+with `python -m build --outdir /path/to/artifacts` and install it locally:
+
+```sh
+python -m pip install --force-reinstall --no-deps /path/to/artifacts/rag_ingestion_preflight-0.1.0-py3-none-any.whl
+```
+
+Run these examples from the library directory:
+
+```sh
 python examples/first_run.py
 rag-preflight chunks.jsonl --min-chars 40 --json --max-examples 3
 rag-preflight chunks.jsonl --min-chars 40 --details

@@ -1,7 +1,7 @@
 # RAG Preflight
 
-Validate source completeness, embeddings, and document updates before changing a
-RAG vector database. **Version 0.1.0.** Python 3.10+. MIT license.
+Catch missing documents and pages, and block unsafe re-ingestion before your
+application writes to its vector store. **Version 0.1.0.** Python 3.10+. MIT license.
 The core has no third-party runtime dependencies and makes no network calls.
 
 RAG Preflight validates source coverage, chunk integrity, embedding declarations,
@@ -28,7 +28,9 @@ repeatable, guarded update plan. It works with ordinary Python data.
 
 ## Try it
 
-For a first look at **current source extraction**, point the CLI at a folder:
+Once version 0.1.0 is available on PyPI, install it with the PDF and Office extras.
+To try it before publication, use the local build instructions below. Point the
+CLI at a folder to check **current source extraction**:
 
 ```sh
 python -m pip install 'rag-ingestion-preflight[pdf,office]'
