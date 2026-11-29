@@ -63,7 +63,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: testpypi
-      url: https://test.pypi.org/p/rag-preflight
+      url: https://test.pypi.org/p/rag-ingestion-preflight
     permissions:
       id-token: write
     steps:
@@ -87,11 +87,11 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           for attempt in 1 2 3 4 5 6; do
-            python -m pip install --no-deps --index-url https://test.pypi.org/simple/ "rag-preflight==${version}" && break
+            python -m pip install --no-deps --index-url https://test.pypi.org/simple/ "rag-ingestion-preflight==${version}" && break
             if [ "$attempt" = 6 ]; then exit 1; fi
             sleep 10
           done
-          python -c "import importlib.metadata as m; assert m.version('rag-preflight') == '${version}'"
+          python -c "import importlib.metadata as m; assert m.version('rag-ingestion-preflight') == '${version}'"
           rag-preflight --help
           python - <<'PY'
           import subprocess
@@ -106,7 +106,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/p/rag-preflight
+      url: https://pypi.org/p/rag-ingestion-preflight
     permissions:
       id-token: write
     steps:

@@ -28,7 +28,7 @@ detailed audit. The default word splitter uses 400 words with 40 words of overla
 Memory grows with all extracted text/chunks in the submitted folder.
 
 The file subset is UTF-8 `.txt`, `.md`, `.rst`, static `.html`/`.htm`, PDFs
-(`rag-preflight[pdf]`), `.docx` and `.pptx` (`rag-preflight[office]`).
+(`rag-ingestion-preflight[pdf]`), `.docx` and `.pptx` (`rag-ingestion-preflight[office]`).
 `text_file_receipt`, `docx_receipt` and `pptx_receipt` are optional helpers;
 Office imports occur only when called. Word body paragraphs/table cells become
 one `body` unit; PowerPoint slides are independent `slide:N` units. Headers,

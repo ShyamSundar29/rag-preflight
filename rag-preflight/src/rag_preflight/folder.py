@@ -144,7 +144,7 @@ class FolderCheckReport:
                         reason = sample.get('reason')
                         if reason == 'reader_unavailable':
                             extra = sample.get('install_extra', 'the required format')
-                            lines.append(f'  {source}: optional reader is missing; install rag-preflight[{extra}].')
+                            lines.append(f'  {source}: optional reader is missing; install rag-ingestion-preflight[{extra}].')
                         else:
                             explanation = {'invalid_utf8': 'not valid UTF-8 text',
                                            'empty_file': 'file is empty',

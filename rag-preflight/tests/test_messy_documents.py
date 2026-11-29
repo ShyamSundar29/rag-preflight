@@ -17,7 +17,7 @@ class MessyDocumentAcceptanceTests(unittest.TestCase):
             import pptx  # noqa: F401
             import pypdf  # noqa: F401
         except ImportError:
-            self.skipTest('rag-preflight[pdf,office] is unavailable')
+            self.skipTest('rag-ingestion-preflight[pdf,office] is unavailable')
         with tempfile.TemporaryDirectory() as folder:
             output = Path(folder) / 'acceptance.json'
             completed = subprocess.run(

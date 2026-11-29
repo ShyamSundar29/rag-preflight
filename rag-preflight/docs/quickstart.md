@@ -3,7 +3,7 @@
 Install from the local wheel; there is no published release:
 
 ```sh
-python -m pip install --force-reinstall --no-deps /path/to/rag_preflight-0.1.0-py3-none-any.whl
+python -m pip install --force-reinstall --no-deps /path/to/rag_ingestion_preflight-0.1.0-py3-none-any.whl
 python examples/first_run.py
 rag-preflight chunks.jsonl --min-chars 40 --json --max-examples 3
 rag-preflight chunks.jsonl --min-chars 40 --details

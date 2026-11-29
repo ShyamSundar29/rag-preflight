@@ -68,7 +68,7 @@ def pypdf_receipt(path: str | Path, *, document_id: str,
     """Read one immutable byte copy, inventory its page tree, then attempt each page.
 
     source_version is SHA-256 of the bytes. Page-tree/open failures raise because
-    an honest inventory cannot be established. Install rag-preflight[pdf].
+    an honest inventory cannot be established. Install rag-ingestion-preflight[pdf].
     """
     from pypdf import PdfReader
     raw = Path(path).read_bytes()
@@ -124,7 +124,7 @@ def docx_receipt(path: str | Path, *, document_id: str) -> ExtractionResult:
 
     Headers, footers, floating text boxes, images, tracked changes and embedded
     objects are outside this subset. File-level coverage cannot detect dropped
-    paragraphs in a nonempty body. Install rag-preflight[office].
+    paragraphs in a nonempty body. Install rag-ingestion-preflight[office].
     """
     from docx import Document
     from docx.table import Table
@@ -148,7 +148,7 @@ def pptx_receipt(path: str | Path, *, document_id: str) -> ExtractionResult:
 
     Speaker notes, images, charts and embedded objects are not searchable text.
     Slide representation does not prove all within-slide content was extracted.
-    Install rag-preflight[office].
+    Install rag-ingestion-preflight[office].
     """
     from pptx import Presentation
     raw = Path(path).read_bytes()

@@ -31,7 +31,7 @@ repeatable, guarded update plan. It works with ordinary Python data.
 For a first look at **current source extraction**, point the CLI at a folder:
 
 ```sh
-python -m pip install 'rag-preflight[pdf,office]'
+python -m pip install 'rag-ingestion-preflight[pdf,office]'
 rag-preflight check ./documents
 rag-preflight check ./documents --json --max-examples 3
 rag-preflight check ./documents --expected expected-files.txt
@@ -96,7 +96,7 @@ wheel explicitly:
 ```bash
 python -m pip install build
 python -m build --outdir ../artifacts
-python -m pip install ../artifacts/rag_preflight-0.1.0-py3-none-any.whl
+python -m pip install ../artifacts/rag_ingestion_preflight-0.1.0-py3-none-any.whl
 ```
 
 The ignored `artifacts` directory is created by that command; it is not part of

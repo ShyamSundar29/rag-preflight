@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "rag-preflight"
+name = "rag-ingestion-preflight"
 version = "0.1.0"
 description = "Validate RAG source completeness, embeddings, and safe document re-ingestion"
 authors = [{name = "Shyam Sundar Domakonda"}]

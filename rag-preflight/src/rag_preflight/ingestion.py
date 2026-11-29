@@ -406,7 +406,7 @@ def audit_embeddings(expected_chunk_ids: Iterable[str], embeddings: Iterable[Map
             import numpy as numpy_module
             np = numpy_module
         except ImportError as exc:
-            raise ImportError('Install rag-preflight[numpy] for the numpy backend') from exc
+            raise ImportError('Install rag-ingestion-preflight[numpy] for the numpy backend') from exc
     if isinstance(expected_chunk_ids, str):
         raise ValueError('expected_chunk_ids must be an iterable of IDs')
     expected = tuple(expected_chunk_ids)

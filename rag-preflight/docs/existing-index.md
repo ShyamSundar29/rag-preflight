@@ -40,7 +40,7 @@ with unsupported suffixes report scope unverified rather than definitive orphans
 Symlinks are excluded and reported; no external paths are followed implicitly.
 Unreadable files, directories, malformed JSON, repeated JSON keys and record
 conflicts are reported. Such failures prevent definitive absence/orphan claims.
-PDF discovery requires the optional `rag-preflight[pdf]` extra. Without it PDF
+PDF discovery requires the optional `rag-ingestion-preflight[pdf]` extra. Without it PDF
 read evidence fails explicitly while independent text-file checks continue.
 
 ```sh

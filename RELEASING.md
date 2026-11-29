@@ -21,19 +21,23 @@ by a source commit.
 ## Release procedure
 
 1. Confirm `main` is clean and current CI is green.
-2. Replace the release-candidate wording and changelog heading with the actual
-   publication date.
+2. Confirm both indexes have a Trusted Publisher for `rag-ingestion-preflight`.
+   The previous TestPyPI publisher for `rag-preflight` does not carry over.
+   Use owner `ShyamSundar29`, repository `rag-preflight`, workflow `release.yml`,
+   and environment `testpypi` or `pypi` for the corresponding index.
 3. Run all library and reference-application tests and type checks.
 4. Build into a temporary directory and run `twine check --strict` on the wheel
    and source distribution.
-5. Create and push an annotated `v0.1.0` tag. The release workflow builds once,
+5. After review, replace the old staging-only `v0.1.0` tag with an annotated
+   tag on the approved commit. The old tag builds the former distribution name.
+   The release workflow builds once,
    publishes that artifact to TestPyPI, installs and smoke-tests it, and then waits
    at the protected `pypi` environment before publishing the same artifact to PyPI.
 6. Approve the `pypi` job only after checking the TestPyPI project page and smoke
    results. Cancel it if the metadata, README or installation is wrong.
-7. Install `rag-preflight==0.1.0` from PyPI in a clean environment and run the CLI
-   smoke test again.
-8. Create the GitHub release from the signed tag and attach the checked wheel,
+7. Install `rag-ingestion-preflight==0.1.0` from PyPI in a clean environment
+   and run the CLI smoke test again.
+8. Create the GitHub release from the annotated tag and attach the checked wheel,
    source distribution and SHA-256 checksums.
 
 PyPI versions are release artifacts. Fix a failed candidate before approving the

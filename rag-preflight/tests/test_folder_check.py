@@ -34,7 +34,7 @@ class FolderCheckTests(unittest.TestCase):
                 self.assertEqual(report.reader_unavailable_files, 12)
                 self.assertEqual(len(report.by_code(max_examples=2)[0]['examples']), 2)
                 self.assertNotIn('empty_inventory', {g['code'] for g in report.by_code()})
-                self.assertIn('rag-preflight[pdf]', report.table())
+                self.assertIn('rag-ingestion-preflight[pdf]', report.table())
                 with mock.patch('sys.stdout', new_callable=io.StringIO):
                     self.assertEqual(main(['check', str(root)]), 2)
 
@@ -144,7 +144,7 @@ class FolderCheckTests(unittest.TestCase):
             from docx import Document
             from pptx import Presentation
         except ImportError:
-            self.skipTest('rag-preflight[office] is unavailable')
+            self.skipTest('rag-ingestion-preflight[office] is unavailable')
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             word = Document()
@@ -178,7 +178,7 @@ class FolderCheckTests(unittest.TestCase):
             from pypdf.generic import (DecodedStreamObject, DictionaryObject,
                                        NameObject, NumberObject)
         except ImportError:
-            self.skipTest('rag-preflight[pdf] is unavailable')
+            self.skipTest('rag-ingestion-preflight[pdf] is unavailable')
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             writer = PdfWriter()
