@@ -56,10 +56,9 @@ slide text and table cells. Headers, footers, notes, text boxes, images, charts,
 scripts and within-unit truncation are not fully validated. The report explicitly
 marks **historical indexing unverified**: use `existing-index` with a complete
 export or managed ingestion receipts to check what reached a vector store. Working
-memory grows with the extracted corpus, so batch large folders. In local checks,
-36 PDFs (804 pages) took 30 seconds at 71 MB peak memory, and 300 text files
-took 0.1 seconds. These measurements describe those checks only.
-File sizes, parser behavior and measurement method were not supplied.
+memory grows with the extracted corpus, so batch large folders. In reported local
+checks, 36 PDFs (804 pages) took 30 seconds at 71 MB peak memory, and 300 text
+files took 0.1 seconds. Results vary with file sizes and parser behavior.
 See [check to guarded ingestion](https://github.com/ShyamSundar29/rag-preflight/blob/main/rag-preflight/docs/check-to-pipeline.md) for a path from this
 diagnostic to a maintained pipeline.
 
