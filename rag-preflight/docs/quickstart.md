@@ -1,12 +1,12 @@
 # Quickstart (0.1.0)
 
-Once version 0.1.0 is available on PyPI, install it with:
+Install RAG Preflight from PyPI:
 
 ```sh
 python -m pip install rag-ingestion-preflight
 ```
 
-To try a checkout before publication, build the wheel from the library directory
+To test a local checkout, build the wheel from the library directory
 with `python -m build --outdir /path/to/artifacts` and install it locally:
 
 ```sh
