@@ -56,9 +56,9 @@ slide text and table cells. Headers, footers, notes, text boxes, images, charts,
 scripts and within-unit truncation are not fully validated. The report explicitly
 marks **historical indexing unverified**: use `existing-index` with a complete
 export or managed ingestion receipts to check what reached a vector store. Working
-memory grows with the extracted corpus; batch large folders. The user reported
-36 PDFs/804 pages in 30 seconds at 71 MB peak and 300 text files in 0.1 seconds;
-these are local observations, not a general memory bound or performance promise.
+memory grows with the extracted corpus, so batch large folders. In local checks,
+36 PDFs (804 pages) took 30 seconds at 71 MB peak memory, and 300 text files
+took 0.1 seconds. These measurements describe those checks only.
 File sizes, parser behavior and measurement method were not supplied.
 See [check to guarded ingestion](https://github.com/ShyamSundar29/rag-preflight/blob/main/rag-preflight/docs/check-to-pipeline.md) for a path from this
 diagnostic to a maintained pipeline.
@@ -100,10 +100,7 @@ python -m build --outdir ../artifacts
 python -m pip install ../artifacts/rag_ingestion_preflight-0.1.0-py3-none-any.whl
 ```
 
-The ignored `artifacts` directory is created by that command; it is not part of
-the source repository. Until the first PyPI upload, use this source-build path.
-The repository must be publicly readable when the release is published so the
-package's Repository, Documentation, Issues and Changelog links resolve for users.
+The build command writes the wheel to the ignored `artifacts` directory.
 
 ## Capabilities
 
