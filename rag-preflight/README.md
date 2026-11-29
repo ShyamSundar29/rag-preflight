@@ -11,7 +11,7 @@ your application controls embedding, retrieval, and vector-store writes.
 See the [quickstart](https://github.com/ShyamSundar29/rag-preflight/blob/main/rag-preflight/docs/quickstart.md), [API and migration notes](https://github.com/ShyamSundar29/rag-preflight/blob/main/rag-preflight/docs/api.md),
 [existing-index JSONL workflow](https://github.com/ShyamSundar29/rag-preflight/blob/main/rag-preflight/docs/existing-index.md), [failure taxonomy](https://github.com/ShyamSundar29/rag-preflight/blob/main/rag-preflight/docs/failures.md),
 and [public API, policy and stored-format commitments](https://github.com/ShyamSundar29/rag-preflight/blob/main/rag-preflight/docs/compatibility.md).
-New workflows include compact reports, text-scoped baselines, embedding cost estimates,
+Included workflows cover compact reports, text-scoped baselines, embedding cost estimates,
 structured metrics, and bounded receipts for rows/APIs/crawlers.
 
 ## Why use it?
@@ -28,9 +28,8 @@ repeatable, guarded update plan. It works with ordinary Python data.
 
 ## Try it
 
-Once version 0.1.0 is available on PyPI, install it with the PDF and Office extras.
-To try it before publication, use the local build instructions below. Point the
-CLI at a folder to check **current source extraction**:
+Install with the PDF and Office extras, then point the CLI at a folder to
+check **current source extraction**:
 
 ```sh
 python -m pip install 'rag-ingestion-preflight[pdf,office]'
