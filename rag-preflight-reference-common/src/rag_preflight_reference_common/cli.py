@@ -1,4 +1,5 @@
 """Read-only evidence, guarded apply, explicit recovery, and question answering."""
+from contextlib import ExitStack
 import argparse
 from dataclasses import replace
 import json
@@ -12,7 +13,7 @@ from .app import ReferenceApp
 from .config import Settings
 from .corpus import CandidateRejected, prepare
 from .provider import OpenAIProvider
-from .store import VectorStore, verify_payloads
+from .store import VectorStore, manage_store, verify_payloads
 from .tokenizer import encoding_for_model
 
 
@@ -116,8 +117,8 @@ def main(argv: list[str] | None, settings_type: type[SettingsT],
                 comparison_scope='complete listed three-paper candidate batch')
             result = {'plan': plan.to_dict(), 'cost_estimate': cost.to_dict(), 'paid_api_calls': 0}
         elif args.command == 'verify-index':
-            with SQLiteSnapshotStore(app.ledger_path, read_only=True) as ledger:
-                store = store_factory(settings, create=False)
+            with SQLiteSnapshotStore(app.ledger_path, read_only=True) as ledger, ExitStack() as stores:
+                store = manage_store(stores, store_factory(settings, create=False))
                 prior = app._prior(ledger, store)
                 result = {'passed': True, 'ledger_revision': ledger.revision,
                           'ledger_counts': ledger.counts(),

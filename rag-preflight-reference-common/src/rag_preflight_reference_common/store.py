@@ -1,4 +1,5 @@
 """Application-only vector-store boundary and shared read-back checks."""
+from contextlib import ExitStack
 from dataclasses import dataclass
 import json
 import math
@@ -22,6 +23,14 @@ class VectorStore(Protocol):
     def upsert(self, payloads: list[Payload]) -> None: ...
     def delete(self, chunk_ids: Iterable[str]) -> None: ...
     def query(self, vector: tuple[float, ...], count: int = 5) -> list[dict[str, Any]]: ...
+
+
+def manage_store(stack: ExitStack, store: VectorStore) -> VectorStore:
+    """Close stores that own resources when their operation exits."""
+    close = getattr(store, 'close', None)
+    if callable(close):
+        stack.callback(close)
+    return store
 
 
 def reference_metadata(metadata: dict[str, Any], settings: Settings) -> dict[str, Any]:

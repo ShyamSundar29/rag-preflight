@@ -16,8 +16,16 @@ class ChromaStore:
             path=str(settings.state_root / 'chroma'),
             settings=chromadb.Settings(anonymized_telemetry=False))
         name = collection_name or settings.collection_name
-        self.collection = (self.client.get_or_create_collection(name=name, embedding_function=None)
-                           if create else self.client.get_collection(name=name, embedding_function=None))
+        try:
+            if create:
+                self.collection = self.client.get_or_create_collection(
+                    name=name, embedding_function=None)
+            else:
+                self.collection = self.client.get_collection(
+                    name=name, embedding_function=None)
+        except BaseException:
+            self.close()
+            raise
 
     def close(self) -> None:
         """Release Chroma's database handles; safe to call more than once."""

@@ -302,6 +302,7 @@ class ChromaIntegrationTests(unittest.TestCase):
             assert_vector_store_contract(lambda create: ChromaStore(
                 settings, collection_name='contract', create=create))
 
+    @mock.patch.object(ChromaStore, "__del__", lambda self: None)
     def test_first_ingestion_noop_metadata_only_omission_and_answer(self):
         with tempfile.TemporaryDirectory() as folder:
             settings = self.settings(folder)
@@ -369,7 +370,8 @@ class ChromaIntegrationTests(unittest.TestCase):
             self.assertTrue((settings.state_root / 'pending-operation.json').exists())
             with SQLiteSnapshotStore(app.ledger_path, read_only=True) as ledger:
                 self.assertEqual(ledger.counts()['chunks'], 0)
-            self.assertEqual(len(ChromaStore(settings).ids()), 171)
+            with ChromaStore(settings) as store:
+                self.assertEqual(len(store.ids()), 171)
             with self.assertRaisesRegex(ValueError, 'pending operation'):
                 app.ingest(provider)
             recovered = ReferenceApp(settings).recover(provider)
@@ -389,14 +391,16 @@ class ChromaIntegrationTests(unittest.TestCase):
             pending = json.loads((settings.state_root / 'pending-operation.json').read_text())
             self.assertEqual(len(pending['vectors']), 16)
             self.assertEqual(pending['actual_embedding_tokens'], failing.tokens)
-            self.assertFalse(ChromaStore(settings).ids())
+            with ChromaStore(settings) as store:
+                self.assertFalse(store.ids())
             with SQLiteSnapshotStore(app.ledger_path, read_only=True) as ledger:
                 self.assertEqual(ledger.counts()['chunks'], 0)
             recovery = FakeProvider()
             result = ReferenceApp(settings).recover(recovery)
             self.assertEqual(result['completed_embedding_inputs'], 171)
             self.assertEqual(recovery.inputs, 155)
-            self.assertEqual(len(ChromaStore(settings).ids()), 171)
+            with ChromaStore(settings) as store:
+                self.assertEqual(len(store.ids()), 171)
 
     def test_readback_drift_blocks_new_ingestion(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -432,7 +436,8 @@ class ChromaIntegrationTests(unittest.TestCase):
             app = ReferenceApp(settings)
             with self.assertRaisesRegex(ValueError, 'Measured embedding usage'):
                 app.ingest(provider)
-            self.assertEqual(len(ChromaStore(settings).ids()), 0)
+            with ChromaStore(settings) as store:
+                self.assertEqual(len(store.ids()), 0)
             self.assertTrue((settings.state_root / 'pending-operation.json').exists())
             with self.assertRaisesRegex(ValueError, 'Measured embedding usage'):
                 app.recover(provider)

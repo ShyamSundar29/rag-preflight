@@ -1,4 +1,5 @@
 """Shared guarded apply, persisted evidence, restart recovery, and QA."""
+from contextlib import ExitStack
 from dataclasses import asdict, replace
 from decimal import Decimal
 import hashlib
@@ -17,7 +18,7 @@ from .config import Settings
 from .corpus import CandidateRejected, load_manifest, prepare, split_page
 from .journal import atomic_json, pending, read_pending, writer_lock
 from .provider import OpenAIProvider, Provider, text_hash
-from .store import VectorStore, Payload, verify_payloads
+from .store import VectorStore, Payload, manage_store, verify_payloads
 from .tokenizer import encoding_for_model
 
 
@@ -101,8 +102,8 @@ class ReferenceApp:
     def preview_text_edit(self, source_id: str, *, edited_chunks: int = 2) -> dict[str, Any]:
         """Plan-only synthetic two-chunk edit; does not assert a PDF was edited."""
         rows, snapshot = self._synthetic_text_edit(source_id, edited_chunks)
-        with SQLiteSnapshotStore(self.ledger_path, read_only=True) as ledger:
-            store = self.store_factory(self.settings, create=False)
+        with SQLiteSnapshotStore(self.ledger_path, read_only=True) as ledger, ExitStack() as stores:
+            store = manage_store(stores, self.store_factory(self.settings, create=False))
             self._prior(ledger, store)
             if ledger.counts()['chunks'] == 0:
                 raise ValueError('First ingest the original corpus before an edit preview')
@@ -137,8 +138,8 @@ class ReferenceApp:
             if read_pending(self.settings.state_root) is not None:
                 raise ValueError('Recover pending operation before the selective-edit demonstration')
             rows, snapshot = self._synthetic_text_edit(source_id, edited_chunks)
-            with SQLiteSnapshotStore(self.ledger_path, read_only=True) as ledger:
-                main = self.store_factory(self.settings, create=False)
+            with SQLiteSnapshotStore(self.ledger_path, read_only=True) as ledger, ExitStack() as stores:
+                main = manage_store(stores, self.store_factory(self.settings, create=False))
                 prior = self._prior(ledger, main)
                 if not prior:
                     raise ValueError('First ingest the complete three-paper corpus')
@@ -190,8 +191,8 @@ class ReferenceApp:
                                                       'chunk_key': row['chunk_key']},
                                                      self.settings)
                     target[key] = Payload(key, row['text'], metadata, tuple(vector))
-                clone = self.store_factory(self.settings,
-                    collection_name='edit_' + run_id[:20])
+                clone = manage_store(stores, self.store_factory(self.settings,
+                    collection_name='edit_' + run_id[:20]))
                 clone.upsert(list(prior.values()))
                 clone.upsert([target[key] for key in plan.upsert_ids])
                 clone_check = verify_payloads(clone, target, complete_ids=set(target))
@@ -367,8 +368,8 @@ class ReferenceApp:
                         {'papers': list(candidate.source_evidence), 'scope_complete': True})
             atomic_json(run_dir / 'ingestion-audit.json', candidate.audit)
             atomic_json(run_dir / 'chunk-audit.json', candidate.chunk_audit)
-            with SQLiteSnapshotStore(self.ledger_path) as ledger:
-                store = self.store_factory(self.settings)
+            with SQLiteSnapshotStore(self.ledger_path) as ledger, ExitStack() as stores:
+                store = manage_store(stores, self.store_factory(self.settings))
                 prior = self._prior(ledger, store)
                 plan = ledger.plan(candidate.snapshot)
                 chunks = {stable_chunk_id(self.settings.namespace,
@@ -432,8 +433,8 @@ class ReferenceApp:
                 source = self.settings.source_root / name
                 if not source.is_file() or hashlib.sha256(source.read_bytes()).hexdigest() != original:
                     raise ValueError(f'Source changed since pending operation: {name}')
-            with SQLiteSnapshotStore(self.ledger_path) as ledger:
-                store = self.store_factory(self.settings)
+            with SQLiteSnapshotStore(self.ledger_path) as ledger, ExitStack() as stores:
+                store = manage_store(stores, self.store_factory(self.settings))
                 candidate = Snapshot.from_dict(item['candidate_snapshot'])
                 if ledger.revision != item['base_revision']:
                     # Crash after ledger commit: accept only a no-op plan and full
@@ -466,8 +467,8 @@ class ReferenceApp:
         with writer_lock(self.settings.state_root):
             if read_pending(self.settings.state_root) is not None:
                 raise ValueError('Pending write must recover before a verified answer')
-            with SQLiteSnapshotStore(self.ledger_path, read_only=True) as ledger:
-                store = self.store_factory(self.settings, create=False)
+            with SQLiteSnapshotStore(self.ledger_path, read_only=True) as ledger, ExitStack() as stores:
+                store = manage_store(stores, self.store_factory(self.settings, create=False))
                 self._prior(ledger, store)
                 run_id = uuid4().hex
                 run_dir = self.settings.runs_root / run_id
@@ -552,15 +553,15 @@ class ReferenceApp:
         with writer_lock(self.settings.state_root):
             if read_pending(self.settings.state_root) is not None:
                 raise ValueError('Recover pending operation before comparison')
-            with SQLiteSnapshotStore(self.ledger_path, read_only=True) as ledger:
-                main = self.store_factory(self.settings)
+            with SQLiteSnapshotStore(self.ledger_path, read_only=True) as ledger, ExitStack() as stores:
+                main = manage_store(stores, self.store_factory(self.settings))
                 prior = self._prior(ledger, main)
                 if not prior:
                     raise ValueError('First ingest the complete three-paper corpus')
                 run_id = uuid4().hex
                 run_dir = self.settings.runs_root / run_id
                 run_dir.mkdir(mode=0o700, parents=True, exist_ok=False)
-                clone = self.store_factory(self.settings, collection_name='naive_' + run_id[:20])
+                clone = manage_store(stores, self.store_factory(self.settings, collection_name='naive_' + run_id[:20]))
                 clone.upsert(list(prior.values()))
                 extraction = pypdf_receipt(source_path,
                                            document_id=source_id)
@@ -627,16 +628,16 @@ class ReferenceApp:
         with writer_lock(self.settings.state_root):
             if read_pending(self.settings.state_root) is not None:
                 raise ValueError('Recover pending operation before question comparison')
-            with SQLiteSnapshotStore(self.ledger_path, read_only=True) as ledger:
-                main = self.store_factory(self.settings, create=False)
+            with SQLiteSnapshotStore(self.ledger_path, read_only=True) as ledger, ExitStack() as stores:
+                main = manage_store(stores, self.store_factory(self.settings, create=False))
                 prior = self._prior(ledger, main)
                 removed = {key for key, row in prior.items()
                            if row.metadata['source_id'] == omission['source_id']
                            and omission['unit'] in json.loads(row.metadata['units_json'])}
                 if len(removed) != omission['naive_removed_ids']:
                     raise ValueError('Omission clone scope no longer matches committed inventory')
-                clone = self.store_factory(self.settings,
-                    collection_name='naive_' + omission_run_id[:20], create=False)
+                clone = manage_store(stores, self.store_factory(self.settings,
+                    collection_name='naive_' + omission_run_id[:20], create=False))
                 clone_expected = {key: row for key, row in prior.items() if key not in removed}
                 clone_check = verify_payloads(clone, clone_expected,
                                               complete_ids=set(clone_expected))
