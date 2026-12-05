@@ -15,3 +15,6 @@ SQLite commit timestamps can make regenerated database bytes differ.
 Keep these original fixtures and their pinned schema versions and hashes. If
 they change unexpectedly, restore them from Git. A newer writer can emit the
 same schema versions and still change compatibility behavior.
+
+The four-commit `history.db` covers initial population, an ordinary shrink,
+a scoped shrink allowance, and retirement. It uses SQLite schema v2.

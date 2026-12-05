@@ -20,6 +20,10 @@ def snapshot(*documents):
                           pipeline_id='fixture-v1', embedding_model='fixture/no-provider')
 
 
+def pages(count):
+    return tuple((i, f'Page {i}') for i in range(1, count + 1))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path, help='New directory for the artifacts')
@@ -31,6 +35,14 @@ def main():
     basic.save(args.output / 'snapshot.json')
     with SQLiteSnapshotStore(args.output / 'ledger.db') as ledger:
         ledger.commit(ledger.plan(basic))
+    with SQLiteSnapshotStore(args.output / 'history.db') as ledger:
+        ledger.commit(ledger.plan(snapshot(('ordinary', pages(5)), ('scoped', pages(4)),
+                                           ('retired', pages(2)))))
+        ledger.commit(ledger.plan(snapshot(('ordinary', pages(4)))))
+        ledger.commit(ledger.plan(snapshot(('scoped', pages(2))), allow_shrink={'scoped': .5}))
+        ledger.commit(ledger.plan(snapshot(('ordinary', pages(4))), retire_documents=['retired']))
+        print(ledger.deletion_summary(last_commits=10))
+        print(sorted(ledger.chunk_ids()))
 
 
 if __name__ == '__main__':

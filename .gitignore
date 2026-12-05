@@ -26,3 +26,4 @@ rag-preflight-0.1.0.zip
 
 # Released SQLite fixture used by compatibility tests.
 !rag-preflight/tests/fixtures/pypi-0.1.0/ledger.db
+!rag-preflight/tests/fixtures/pypi-0.1.0/history.db
