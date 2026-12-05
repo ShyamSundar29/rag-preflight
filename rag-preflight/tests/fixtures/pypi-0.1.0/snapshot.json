@@ -1,0 +1,31 @@
+{
+  "chunks": [
+    {
+      "chunk_id": "1e758a7c15bf71aed66f6279065dc31af13fefb3256ee8445fccd5c6bdc489c1",
+      "chunk_key": "p1",
+      "document_id": "manual",
+      "embedding_hash": "4796e5ea389c4392092f8804806972b814013ac461d4621943bb1ea8e7123b8d",
+      "metadata_hash": "3376d17d663cc51f60e13309947e6cbc71ea0daf75427fc9cae4d38490363686",
+      "text_hash": "77608299fd7ba377825c4db5a2a58d5e365ff8655a6d3622be11928d5191ddc6"
+    },
+    {
+      "chunk_id": "e8d06f881302f44555b61a2175d00ce7e78dff3a578a569a60228f8b058234e4",
+      "chunk_key": "p2",
+      "document_id": "manual",
+      "embedding_hash": "e606e0c1f7a3bbed3bf16988ba982b02467f354ed60ad44da63dae0bfa13e871",
+      "metadata_hash": "a03adada4cbd20f254a5833e0cf94a2cf2d2e13b5daf1b55c92ed3b594d9feac",
+      "text_hash": "84412d0d3d012f4a2a41d94c446774278583e2eca3a85c3bd39e7dfd104005fc"
+    }
+  ],
+  "documents": [
+    {
+      "document_id": "manual",
+      "source_version": "v1"
+    }
+  ],
+  "embedding_model": "fixture/no-provider",
+  "namespace": "release-fixture",
+  "pipeline_id": "fixture-v1",
+  "revision": "d8ab9fb59ec0799ec1cae5c570356aa4edb5f4d7ac4f2e0d0461f54e6fb4becf",
+  "schema_version": 1
+}
