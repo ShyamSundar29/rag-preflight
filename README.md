@@ -40,6 +40,11 @@ rag-preflight-chroma-reference/.venv/bin/python -m rag_preflight_reference dry-r
 The FAISS README gives the matching FAISS commands. Corpus setup downloads only
 the URLs in the pinned manifest and verifies SHA-256 and page counts before
 publishing each file under the ignored `pdfs/` directory.
+
+The reference apps trust the manifest from the repository checkout. Deployments
+should restrict who can modify it and verify its hash or signature against a
+trusted value stored separately from the PDFs and manifest. See the
+[production integration contract](rag-preflight/docs/production.md#source-inventory-and-unit-coverage).
 If a proxy blocks arXiv, the error names the exact URL, expected SHA-256 and
 destination path. Download that versioned file on an approved connected machine,
 copy it to the stated path, and rerun; existing valid files are verified offline.

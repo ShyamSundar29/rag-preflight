@@ -123,7 +123,7 @@ def workflow_main(argv: list[str]) -> int:
     """Manifest and embedding workflows, dispatched by main()."""
     from .ingestion import (AcceptancePolicy, DocumentSpec, ExtractionReceipt,
                             audit_embeddings, audit_ingestion)
-    from .reingestion import Snapshot, build_snapshot, plan_update
+    from .reingestion import Snapshot, UnsafePlanError, build_snapshot, plan_update
     parser = argparse.ArgumentParser(prog='rag-preflight')
     commands = parser.add_subparsers(dest='command', required=True)
     ingestion = commands.add_parser('ingestion', help='Validate a document manifest and extraction batch')
@@ -134,6 +134,8 @@ def workflow_main(argv: list[str]) -> int:
     planner = commands.add_parser('plan', help='Compare trusted snapshots; no database writes')
     planner.add_argument('previous', help='Committed snapshot path, or - for first ingestion')
     planner.add_argument('current', type=Path, help='Validated candidate snapshot')
+    planner.add_argument('--headroom', action='store_true', help='Show deletion headroom on stderr')
+    planner.add_argument('--error-json', action='store_true', help='Write structured guard rejections to stderr')
     planner.add_argument('--retire', nargs='*', default=[])
     planner.add_argument('--max-delete-fraction', type=float, default=0.25)
     planner.add_argument('--max-removed-chunks', type=int, default=None)
@@ -149,6 +151,15 @@ def workflow_main(argv: list[str]) -> int:
                                  max_removed_chunks=args.max_removed_chunks,
                                  max_shrinking_documents=args.max_shrinking_documents,
                                  max_corpus_delete_fraction=args.max_corpus_delete_fraction)
+            if args.headroom:
+                policy = result.metrics()['deletion_policy']
+                worst = policy['worst_document']
+                document = ('no document removals' if worst is None else
+                            f"{worst['document_id']!r} at {worst['observed']:.1%} (limit {worst['limit']:.1%})")
+                observed = policy['corpus_observed_fraction']
+                corpus = ('no ordinary committed chunks' if observed is None else
+                          f"{observed:.1%} (limit {policy['corpus_fraction']:.1%})")
+                print(f'Deletion headroom: {document}; corpus: {corpus}.', file=sys.stderr)
             print(json.dumps(result.to_dict(), indent=2))
             return 0
         data = json.loads(args.input.read_text(encoding='utf-8'))
@@ -171,6 +182,12 @@ def workflow_main(argv: list[str]) -> int:
                                embedding_model=data['embedding_model']).save(args.snapshot)
         print(json.dumps(report.to_dict(), indent=2))
         return int(not report.passed)
+    except UnsafePlanError as exc:
+        if args.command == 'plan' and args.error_json:
+            print(json.dumps(dict(code=exc.code, message=str(exc), metrics=exc.metrics)), file=sys.stderr)
+        else:
+            print(f'Workflow error: {exc}', file=sys.stderr)
+        return 2
     except (OSError, UnicodeError, ValueError, TypeError, KeyError) as exc:
         print(f'Workflow error: {exc}', file=sys.stderr)
         return 2

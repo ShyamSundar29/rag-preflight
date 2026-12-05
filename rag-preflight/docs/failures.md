@@ -117,3 +117,25 @@ is insufficient; batch-relative warnings have natural-content false positives.
 Neither baseline acceptance nor a passing suite proves production readiness. No
 vector-content audit, retrieval evaluation, tenant authorization, external-write
 atomicity or historical ingestion-success proof is implied.
+
+## Update-plan rejections
+
+`UnsafePlanError` exposes `code` and `metrics`. Use the code to branch in automation.
+
+| Code | Meaning |
+| --- | --- |
+| `per_document_deletion` | Document removal fraction exceeded its applicable limit. |
+| `corpus_deletion` | Ordinary corpus removal fraction exceeded its limit. |
+| `max_removed_chunks` | Ordinary removed chunks exceeded the batch limit. |
+| `max_shrinking_documents` | Ordinary shrinking documents exceeded the batch limit. |
+| `stale_plan` | The committed base changed. Rebuild the plan. |
+| `namespace_mismatch` | The plan and committed state refer to different namespaces. |
+| `unknown_retirement` | A retirement names a document absent from committed state. |
+| `retirement_conflict` | The same document is updated and retired. |
+| `invalid_shrink_scope` | A shrink allowance targets a document outside the eligible scope. |
+| `incomplete_migration` | A model or pipeline change requires all retained documents. |
+| `unsafe_plan` | Default code for exceptions constructed without an explicit code. |
+
+Fraction metrics use values from 0 to 1 and include committed and removed chunk
+counts. Count guards report the observed count and limit. The CLI can emit
+these fields as JSON on stderr with `plan --error-json`.

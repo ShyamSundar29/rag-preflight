@@ -29,5 +29,8 @@ atomically; use a backup before opening an older ledger. Warning-baseline
 schema 1 retains original strict fingerprint semantics when read by schema 2.
 No future schema migration is promised until it is implemented and tested.
 
-These rules define the 0.1.0 public contract. They do not imply production history
-or broad external review.
+Newer development builds add opt-in `AcceptancePolicy.require_coverage` and
+structured `UnsafePlanError.code` and `metrics`. Documented rejection codes
+are machine identifiers. Error messages are human-readable and may change.
+The `plan --headroom` and `plan --error-json` flags use stderr, preserving
+the default stdout plan JSON and CLI exit codes.

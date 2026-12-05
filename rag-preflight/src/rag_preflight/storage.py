@@ -264,7 +264,7 @@ class SQLiteSnapshotStore:
                 selected = len(previous.documents)
                 total = self._db.execute('SELECT count(*) FROM documents').fetchone()[0]
                 if selected != total:
-                    raise UnsafePlanError('Pipeline/model changes require all retained documents in the batch')
+                    raise UnsafePlanError('Pipeline/model changes require all retained documents in the batch', code='incomplete_migration')
             update = plan_update(previous, candidate, retire_documents=retired,
                                  max_delete_fraction=max_delete_fraction, allow_shrink=allow_shrink,
                                  max_removed_chunks=max_removed_chunks,
@@ -276,7 +276,7 @@ class SQLiteSnapshotStore:
 
     def assert_base(self, plan: StoredPlan) -> None:
         if self.revision != plan.base_revision:
-            raise UnsafePlanError('Stale indexed plan; rebuild against the current ledger')
+            raise UnsafePlanError('Stale indexed plan; rebuild against the current ledger', code='stale_plan')
 
     def commit(self, plan: StoredPlan) -> str:
         """CAS ledger commit after successful external writes; not a cross-store transaction.
@@ -291,7 +291,7 @@ class SQLiteSnapshotStore:
             update = plan.update
             state = self._state()
             if state is not None and update.target.namespace != state[0]:
-                raise UnsafePlanError('Namespace mismatch')
+                raise UnsafePlanError('Namespace mismatch', code='namespace_mismatch')
             if plan.previous_scope_revision == update.target.revision:
                 assert plan.base_revision is not None
                 return plan.base_revision

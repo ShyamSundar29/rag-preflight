@@ -96,6 +96,7 @@ def main(argv: list[str] | None, settings_type: type[SettingsT],
         if args.command == 'verify-papers':
             candidate = prepare(settings)
             result = {'source_evidence': list(candidate.source_evidence),
+                      'manifest_sha256': candidate.manifest_sha256,
                       'ingestion_audit': candidate.audit,
                       'chunk_audit': candidate.chunk_audit,
                       'candidate_chunks': len(candidate.chunks),

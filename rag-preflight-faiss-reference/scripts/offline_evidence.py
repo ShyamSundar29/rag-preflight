@@ -65,6 +65,11 @@ def curate(settings: Settings, reviewed: dict, destination: Path) -> dict:
     old_rows = reviewed.pop('question_retrieved_passages', None)
     if old_rows is not None:
         reviewed['simulated_question_returned_rows'] = old_rows
+    first_source = destination.parent / 'offline-runs' / 'first' / 'source-evidence.json'
+    corpus = json.loads(first_source.read_text())
+    if 'manifest_sha256' in corpus:
+        reviewed['corpus'] = {'manifest_sha256': corpus['manifest_sha256'],
+                              'source_files': corpus['papers']}
     atomic_json(destination, reviewed)
     return reviewed
 

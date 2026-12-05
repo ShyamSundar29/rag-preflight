@@ -153,6 +153,7 @@ class AcceptancePolicy:
     max_warnings: int | None = None
     require_documents: bool = True
     require_namespace: bool = False
+    require_coverage: bool = False
 
     def __post_init__(self) -> None:
         if isinstance(self.required_metadata, str):
@@ -165,6 +166,8 @@ class AcceptancePolicy:
             raise ValueError('max_warnings must be a nonnegative integer or None')
         if type(self.require_namespace) is not bool:
             raise ValueError('require_namespace must be a boolean')
+        if type(self.require_coverage) is not bool:
+            raise ValueError('require_coverage must be a boolean')
         if type(self.require_documents) is not bool:
             raise ValueError('require_documents must be a boolean')
 
@@ -356,7 +359,8 @@ def audit_ingestion(documents: Iterable[DocumentSpec], receipts: Iterable[Extrac
             if empty & coverage[doc_id]:
                 add(code('empty_page_has_chunks'), 'Pages declared empty also have nonempty chunks.', doc_id)
         if expected is None:
-            add('completeness_unverified', 'No independent expected-unit inventory was supplied.', doc_id, severity='warning')
+            add('completeness_unverified', 'No independent expected-unit inventory was supplied.', doc_id,
+                severity='error' if policy.require_coverage else 'warning')
         else:
             missing = expected - empty - coverage[doc_id]
             missing_unit_count += len(missing)

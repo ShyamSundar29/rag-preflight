@@ -11,6 +11,12 @@ Use an object version, checksum or ETag for source_version. Units can identify P
 pages, Markdown sections, messages, transcript spans or rows. The extractor records
 success, failure and intentional emptiness against that inventory.
 
+Treat the expected inventory as a trusted input. A checksum listed in a manifest
+verifies a source file against that manifest. If the source writer can also
+modify the manifest, verify the manifest before ingestion against a digest or
+signature anchored in a separately controlled location. Reject the run if that
+verification fails.
+
 A unit is covered when at least one nonempty chunk references it. This detects a
 missing unit, not a missing paragraph within a covered unit. Do not create the
 expected inventory from successful extraction output. Do not invent unit names to
@@ -288,3 +294,15 @@ can otherwise become unintended index deletions. Initial ingestion also benefits
 from source coverage, chunk integrity and embedding checks; retrieval quality and
 prompt design remain outside scope. “Second ingestion” describes updating an index,
 not prompt injection or model training.
+
+## Coverage policy and deletion headroom
+
+Use `AcceptancePolicy(require_coverage=True)` to make an unknown expected-unit
+inventory an error in standalone ingestion audits. In CLI ingestion input, set
+`policy.require_coverage` to `true`. The default keeps warning behavior for
+existing audits. Snapshot creation requires known coverage under either setting.
+
+Successful plan JSON includes the document closest to its applicable deletion
+limit and the observed ordinary corpus deletion fraction under `deletion_policy`.
+Use `rag-preflight plan PREVIOUS CURRENT --headroom` for a readable summary on
+stderr. A corpus fraction of null means there are no ordinary committed chunks.

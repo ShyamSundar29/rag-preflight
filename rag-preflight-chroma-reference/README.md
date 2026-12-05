@@ -36,6 +36,14 @@ These costs exclude query embeddings, generation, retries, database and network
 work. A real paragraph edit may touch a different number of chunks and can shift
 ordinal identities. The preview does not show a real PDF edit or OpenAI billing.
 
+
+The demo trusts the checked-in corpus manifest and verifies each PDF against
+its expected SHA-256 and page count. If your deployment accepts manifests from
+a writable source, verify them against a separately protected digest or
+signature before running ingestion. New ingestion and omission evidence records
+the manifest SHA-256 for reproducibility. The recorded digest describes what
+the run used. Independent verification still requires a trusted expected value.
+
 ## Downloaded corpus and verification
 
 The three PDFs are in the sibling `../pdfs/` directory and are **not copied into**

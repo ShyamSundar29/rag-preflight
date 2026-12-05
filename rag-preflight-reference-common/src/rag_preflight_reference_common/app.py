@@ -363,9 +363,12 @@ class ReferenceApp:
             except CandidateRejected as exc:
                 atomic_json(run_dir / 'ingestion-audit.json', exc.audit)
                 atomic_json(run_dir / 'chunk-audit.json', exc.chunk_audit)
+                atomic_json(run_dir / 'source-evidence.json',
+                            {'manifest_sha256': exc.manifest_sha256})
                 raise
             atomic_json(run_dir / 'source-evidence.json',
-                        {'papers': list(candidate.source_evidence), 'scope_complete': True})
+                        {'papers': list(candidate.source_evidence), 'scope_complete': True,
+                         'manifest_sha256': candidate.manifest_sha256})
             atomic_json(run_dir / 'ingestion-audit.json', candidate.audit)
             atomic_json(run_dir / 'chunk-audit.json', candidate.chunk_audit)
             with SQLiteSnapshotStore(self.ledger_path) as ledger, ExitStack() as stores:
@@ -543,7 +546,8 @@ class ReferenceApp:
 
     def demonstrate_omission(self, source_id: str, unit: str) -> dict[str, Any]:
         """Real deletion on an isolated cloned collection, guarded rejection on main."""
-        papers = {paper['source_id']: paper for paper in load_manifest(self.settings)}
+        manifest = load_manifest(self.settings)
+        papers = {paper['source_id']: paper for paper in manifest[0]}
         if source_id not in papers:
             raise ValueError('Omission source is outside the declared PDF scope')
         source_path = self.settings.source_root / source_id
@@ -586,7 +590,7 @@ class ReferenceApp:
                 if not naive['passed']:
                     raise ValueError('Naive-clone manipulation did not produce expected index state')
                 try:
-                    prepare(self.settings, fail_unit=(source_id, unit))
+                    prepare(self.settings, fail_unit=(source_id, unit), manifest=manifest)
                 except CandidateRejected as exc:
                     guarded = {'blocked_before_api_or_vector_write': True,
                                'finding_codes': sorted({f['code'] for f in exc.audit['findings']})}
@@ -597,6 +601,7 @@ class ReferenceApp:
                 if not preserved['passed']:
                     raise ValueError('Guarded index changed during omission demonstration')
                 result = {'run_id': run_id, 'source_id': source_id, 'unit': unit,
+                          'manifest_sha256': manifest[1],
                           'naive_candidate_ids_for_source': len(naive_ids),
                           'naive_removed_ids': len(selected),
                           'naive_remaining_ids': len(clone.ids()),

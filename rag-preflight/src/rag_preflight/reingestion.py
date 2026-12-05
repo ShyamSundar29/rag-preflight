@@ -167,6 +167,12 @@ def build_snapshot(documents: Iterable[DocumentSpec], receipts: Iterable[Extract
 class UnsafePlanError(ValueError):
     """A requested update would violate a scope, deletion, or concurrency guard."""
 
+    def __init__(self, message: str, *, code: str = 'unsafe_plan',
+                 metrics: Mapping[str, Any] | None = None):
+        super().__init__(message)
+        self.code = code
+        self.metrics = dict(metrics or {})
+
 
 @dataclass(frozen=True)
 class UpdatePlan:
@@ -196,7 +202,7 @@ class UpdatePlan:
         Checking alone does not prevent a race after this function returns.
         """
         if (None if current is None else current.revision) != self.base_revision:
-            raise UnsafePlanError('Stale plan: committed snapshot changed; rebuild the plan')
+            raise UnsafePlanError('Stale plan: committed snapshot changed; rebuild the plan', code='stale_plan')
 
     def metrics(self) -> dict[str, Any]:
         return dict(documents_in_target=len(self.target.documents), proposed_deletions=len(self.removed),
@@ -244,21 +250,21 @@ def plan_update(previous: Snapshot | None, current: Snapshot, *, retire_document
     old_docs = {} if previous is None else {d.document_id: d for d in previous.documents}
     new_docs = {d.document_id: d for d in current.documents}
     if retired - old_docs.keys():
-        raise UnsafePlanError('Cannot retire documents absent from the committed inventory')
+        raise UnsafePlanError('Cannot retire documents absent from the committed inventory', code='unknown_retirement')
     if retired & new_docs.keys():
-        raise UnsafePlanError('A document cannot be updated and retired in the same plan')
+        raise UnsafePlanError('A document cannot be updated and retired in the same plan', code='retirement_conflict')
     allowances = {} if allow_shrink is None else dict(allow_shrink)
     for doc_id, limit in allowances.items():
         if doc_id not in old_docs or doc_id not in new_docs or doc_id in retired:
-            raise UnsafePlanError('Shrink allowances must name existing documents being updated')
+            raise UnsafePlanError('Shrink allowances must name existing documents being updated', code='invalid_shrink_scope')
         if isinstance(limit, bool) or not isinstance(limit, (int, float)) or not math.isfinite(limit) or not 0 <= limit <= 1:
             raise ValueError('Shrink allowances must be finite fractions in [0, 1]')
     preserved = old_docs.keys() - new_docs.keys() - retired
     if previous is not None:
         if previous.namespace != current.namespace:
-            raise UnsafePlanError('Cannot compare different namespaces')
+            raise UnsafePlanError('Cannot compare different namespaces', code='namespace_mismatch')
         if (previous.pipeline_id, previous.embedding_model) != (current.pipeline_id, current.embedding_model) and preserved:
-            raise UnsafePlanError('Pipeline/model changes require all retained documents in the batch')
+            raise UnsafePlanError('Pipeline/model changes require all retained documents in the batch', code='incomplete_migration')
     old = {} if previous is None else {c.chunk_id: c for c in previous.chunks}
     merged = {key: value for key, value in old.items() if value.document_id in preserved}
     merged.update({c.chunk_id: c for c in current.chunks})
@@ -273,26 +279,53 @@ def plan_update(previous: Snapshot | None, current: Snapshot, *, retire_document
         doc_id = old[key].document_id
         if doc_id not in retired:
             removed_counts[doc_id] = removed_counts.get(doc_id, 0) + 1
+    worst_document = None
+    worst_utilization = 0.0
     for doc_id, count in sorted(removed_counts.items()):
-        if count / old_counts[doc_id] > allowances.get(doc_id, max_delete_fraction):
-            raise UnsafePlanError(f'Per-document deletion fraction exceeds limit for {doc_id}')
+        committed = old_counts[doc_id]
+        fraction = count / committed
+        limit = allowances.get(doc_id, max_delete_fraction)
+        metrics = dict(document_id=doc_id, removed_chunks=count, committed_chunks=committed,
+                       observed=fraction, limit=limit)
+        if fraction > limit:
+            raise UnsafePlanError(
+                f'Per-document deletion fraction exceeds limit for {doc_id}: '
+                f'{count} of {committed} committed chunks ({fraction:.1%}), limit {limit:.1%}. '
+                'Check source coverage and chunk IDs. If the shrink is intentional, use '
+                f'allow_shrink={{{doc_id!r}: {fraction!r}}}. To retire the entire document, '
+                f'omit it from the candidate and use retire_documents={[doc_id]!r}.',
+                code='per_document_deletion', metrics=metrics)
+        utilization = fraction / limit
+        if utilization > worst_utilization:
+            worst_document = metrics
+            worst_utilization = utilization
     # These are plan-local budgets, independent of the per-document fraction.
     # Count documents losing ANY old IDs, including replacement identity churn.
     ordinary_counts = {d: n for d, n in removed_counts.items() if d not in allowances}
+    ordinary_removed = sum(ordinary_counts.values())
     if max_shrinking_documents is not None and len(ordinary_counts) > max_shrinking_documents:
-        raise UnsafePlanError(f'Batch shrinking documents {len(ordinary_counts)} exceeds limit {max_shrinking_documents}')
-    if max_removed_chunks is not None and sum(ordinary_counts.values()) > max_removed_chunks:
-        raise UnsafePlanError(f'Batch removed chunks {sum(ordinary_counts.values())} exceeds limit {max_removed_chunks}')
+        raise UnsafePlanError(
+            f'Batch shrinking documents {len(ordinary_counts)} exceeds limit {max_shrinking_documents}',
+            code='max_shrinking_documents', metrics={'observed': len(ordinary_counts), 'limit': max_shrinking_documents})
+    if max_removed_chunks is not None and ordinary_removed > max_removed_chunks:
+        raise UnsafePlanError(
+            f'Batch removed chunks {ordinary_removed} exceeds limit {max_removed_chunks}',
+            code='max_removed_chunks', metrics={'observed': ordinary_removed, 'limit': max_removed_chunks})
     committed_count = len(old) if _committed_chunk_count is None else _committed_chunk_count
     exempt_count = sum(1 for c in old.values() if c.document_id in retired or c.document_id in allowances)
     denominator = committed_count - exempt_count
-    ordinary_removed = sum(ordinary_counts.values())
-    if denominator and ordinary_removed / denominator > max_corpus_delete_fraction:
-        raise UnsafePlanError(f'Corpus deletion fraction exceeds limit: {ordinary_removed}/{denominator}')
+    corpus_fraction = ordinary_removed / denominator if denominator else None
+    if corpus_fraction is not None and corpus_fraction > max_corpus_delete_fraction:
+        raise UnsafePlanError(
+            f'Corpus deletion fraction exceeds limit: {ordinary_removed}/{denominator} '
+            f'({corpus_fraction:.1%}), limit {max_corpus_delete_fraction:.1%}. Review the proposed removals.',
+            code='corpus_deletion', metrics=dict(observed=corpus_fraction, limit=max_corpus_delete_fraction,
+                                                removed_chunks=ordinary_removed, committed_chunks=denominator))
     effective = dict(per_document_fraction=max_delete_fraction, corpus_fraction=max_corpus_delete_fraction,
                      max_removed_chunks=max_removed_chunks, max_shrinking_documents=max_shrinking_documents,
                      committed_chunks=committed_count, exempt_chunks=exempt_count,
                      ordinary_committed_chunks=denominator, ordinary_removed_chunks=ordinary_removed,
+                     corpus_observed_fraction=corpus_fraction, worst_document=worst_document,
                      shrinking_documents=len(ordinary_counts), proposed_deletions=len(removed),
                      retirement_removed_chunks=sum(old[k].document_id in retired for k in removed),
                      allowance_removed_chunks=sum(n for d, n in removed_counts.items() if d in allowances))

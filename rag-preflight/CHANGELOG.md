@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Add opt-in `AcceptancePolicy.require_coverage` to reject unknown source coverage.
+- Add stable `UnsafePlanError.code` values and structured `metrics`. Guard error
+  wording may change. Automation should use the code.
+- Add deletion headroom to plan JSON and optional `plan --headroom` and
+  `plan --error-json` output on stderr.
+- Record the source manifest SHA-256 in new reference-app run evidence.
+
 ## 0.1.0
 
 ### Current-source adoption update

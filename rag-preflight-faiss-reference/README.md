@@ -21,6 +21,14 @@ Preflight SQLite ledger. External writes and ledger commits are not atomic
 together. Python 3.12+ on macOS, Linux, and Windows is the supported local scope;
 hosted CI runs the full clean-clone suite on Linux and Windows.
 
+
+The demo trusts the checked-in corpus manifest and verifies each PDF against
+its expected SHA-256 and page count. If your deployment accepts manifests from
+a writable source, verify them against a separately protected digest or
+signature before running ingestion. New ingestion and omission evidence records
+the manifest SHA-256 for reproducibility. The recorded digest describes what
+the run used. Independent verification still requires a trusted expected value.
+
 ## Install and inspect without API calls
 
 From this directory, use Python 3.12+ and install the unpublished packages from

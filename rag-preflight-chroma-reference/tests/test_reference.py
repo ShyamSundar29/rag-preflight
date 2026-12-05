@@ -339,6 +339,11 @@ class ChromaIntegrationTests(unittest.TestCase):
                 self.assertEqual(ledger.counts()['chunks'], 171)
                 self.assertTrue(ledger.verify().passed)
             check = app.demonstrate_omission('2005.11401v4.pdf', 'page:2')
+            manifest_digest = hashlib.sha256(settings.manifest.read_bytes()).hexdigest()
+            evidence_path = settings.runs_root / first['run_id'] / 'source-evidence.json'
+            self.assertEqual(json.loads(evidence_path.read_text())['manifest_sha256'],
+                             manifest_digest)
+            self.assertEqual(check['manifest_sha256'], manifest_digest)
             self.assertGreater(check['naive_removed_ids'], 0)
             self.assertTrue(check['guarded']['blocked_before_api_or_vector_write'])
             self.assertTrue(check['guarded_index_preserved'])

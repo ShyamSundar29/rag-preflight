@@ -87,7 +87,7 @@ class CorpusPolicyTests(unittest.TestCase):
             for f in (lambda:plan_update(old,new),lambda:store.plan(new)):
                 with self.assertRaises(UnsafePlanError) as c:f()
                 errors.append(str(c.exception))
-            self.assertEqual(errors,['Corpus deletion fraction exceeds limit: 1200/6000']*2)
+            self.assertEqual(errors,['Corpus deletion fraction exceeds limit: 1200/6000 (20.0%), limit 15.0%. Review the proposed removals.']*2)
 
     def test_exempt_cannot_dilute_and_named_order(self):
         old=snap(document('huge',1000),document('a',10),document('z',10))

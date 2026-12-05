@@ -20,10 +20,12 @@ class Candidate:
     audit: dict[str, Any]
     chunk_audit: dict[str, Any]
     source_evidence: tuple[dict[str, Any], ...]
+    manifest_sha256: str
 
 
-def load_manifest(settings: Settings) -> tuple[dict[str, Any], ...]:
-    data = json.loads(settings.manifest.read_text(encoding='utf-8'))
+def load_manifest(settings: Settings) -> tuple[tuple[dict[str, Any], ...], str]:
+    raw = settings.manifest.read_bytes()
+    data = json.loads(raw.decode('utf-8'))
     if data.get('schema_version') != 1 or data.get('scope') != 'exactly_listed_pdfs':
         raise ValueError('Unsupported or incomplete corpus manifest')
     papers = data.get('papers')
@@ -44,7 +46,7 @@ def load_manifest(settings: Settings) -> tuple[dict[str, Any], ...]:
     actual = {p.name for p in settings.source_root.iterdir() if p.suffix.lower() == '.pdf'}
     if actual != names:
         raise ValueError(f'PDF scope differs from manifest; missing={sorted(names-actual)}, extra={sorted(actual-names)}')
-    return tuple(sorted(papers, key=lambda p: p['source_id']))
+    return tuple(sorted(papers, key=lambda p: p['source_id'])), hashlib.sha256(raw).hexdigest()
 
 
 def split_page(text: str, settings: Settings) -> list[str]:
@@ -82,9 +84,10 @@ def split_page(text: str, settings: Settings) -> list[str]:
 
 
 def prepare(settings: Settings, *, fail_unit: tuple[str, str] | None = None,
-            metadata_tag: str | None = None) -> Candidate:
+            metadata_tag: str | None = None,
+            manifest: tuple[tuple[dict[str, Any], ...], str] | None = None) -> Candidate:
     """Fails before planning/API calls on missing PDFs, failed pages or drift."""
-    papers = load_manifest(settings)
+    papers, manifest_sha256 = load_manifest(settings) if manifest is None else manifest
     documents: list[DocumentSpec] = []
     receipts: list[ExtractionReceipt] = []
     chunks: list[dict[str, Any]] = []
@@ -135,16 +138,17 @@ def prepare(settings: Settings, *, fail_unit: tuple[str, str] | None = None,
     quality = audit_chunks(chunks, required_metadata=('source', 'document_id', 'source_version'),
                            min_chars=80)
     if not ingestion.passed or not quality.passed:
-        raise CandidateRejected(ingestion.to_dict(), quality.to_dict())
+        raise CandidateRejected(ingestion.to_dict(), quality.to_dict(), manifest_sha256)
     snapshot = build_snapshot(documents, receipts, chunks, policy=policy,
         namespace=settings.namespace, pipeline_id=settings.pipeline_id,
         embedding_model=settings.embedding_model)
     return Candidate(tuple(documents), tuple(receipts), tuple(chunks), snapshot,
-                     ingestion.to_dict(), quality.to_dict(), tuple(evidence))
+                     ingestion.to_dict(), quality.to_dict(), tuple(evidence), manifest_sha256)
 
 
 class CandidateRejected(ValueError):
-    def __init__(self, audit: dict[str, Any], chunk_audit: dict[str, Any]):
+    def __init__(self, audit: dict[str, Any], chunk_audit: dict[str, Any], manifest_sha256: str):
+        self.manifest_sha256 = manifest_sha256
         self.audit = audit
         self.chunk_audit = chunk_audit
         super().__init__('Source/receipt/chunk candidate rejected before embedding or vector writes')
