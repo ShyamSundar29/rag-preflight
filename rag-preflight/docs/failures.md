@@ -45,7 +45,8 @@ errors and can coexist with unverified checks.
 | invalid_record | error | Chunk is not a mapping. | Supply text/metadata record. | Does not infer source completeness. |
 | invalid_text | error | Chunk text is not a string. | Extract or convert text first. | No OCR or parsing is performed by the audit. |
 | invalid_vector | error | Vector is missing, noniterable, string/mapping, or not one-dimensional under NumPy. | Supply one-dimensional real numeric vector. | No provider SDK calls. |
-| ledger_document_corrupt | error | Payload schema/hash/configuration/document identity/count fails verification. | Restore trusted document/ledger backup. | Recomputed malicious hashes/deleted rows may evade checks. |
+| ledger_commit_mismatch | error | Ledger revision or chunk total disagrees with the latest commit. | Verify the restore point and reconcile the backing index before resuming. | Equal totals alone cannot establish equal inventories. |
+| ledger_document_corrupt | error | Payload schema/hash/configuration/document identity/count fails verification. | Restore trusted document/ledger backup. | A logically consistent edit may evade checks. |
 | ledger_integrity | error | SQLite integrity_check returns non-ok result. | Stop apply and restore trusted backup. | Severe database damage may raise DatabaseError instead. |
 | ledger_state | error | Stored namespace/model/pipeline blank or revision token invalid. | Restore trusted ledger state. | CAS token is not authenticated full-corpus history. |
 | low_distinctiveness | warning | With enough batch chunks and at least three terms, every term occurs in configured fraction of batch term sets. | Review generic/navigation content. | Lexical heuristic; does not prove poor semantic retrieval. |
@@ -128,6 +129,9 @@ atomicity or historical ingestion-success proof is implied.
 | `corpus_deletion` | Ordinary corpus removal fraction exceeded its limit. |
 | `max_removed_chunks` | Ordinary removed chunks exceeded the batch limit. |
 | `max_shrinking_documents` | Ordinary shrinking documents exceeded the batch limit. |
+| `max_total_removed_chunks` | Total removed chunks, including approved shrink and retirements, exceeded the batch limit. |
+| `source_version_mismatch` | The committed source version differs from the version the job expected. Refresh the source before retrying. |
+| `incomplete_source_inventory` | A plan attempted retirement with a known partial source inventory. |
 | `stale_plan` | The committed base changed. Rebuild the plan. |
 | `namespace_mismatch` | The plan and committed state refer to different namespaces. |
 | `unknown_retirement` | A retirement names a document absent from committed state. |

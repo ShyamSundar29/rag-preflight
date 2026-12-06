@@ -41,6 +41,11 @@ class ChunkState:
     text_hash: str
     metadata_hash: str
     embedding_hash: str
+    embedding_input_hash: str | None = None
+
+    @property
+    def input_hash(self) -> str:
+        return self.text_hash if self.embedding_input_hash is None else self.embedding_input_hash
 
 
 def _hash_string(value: Any) -> bool:
@@ -79,15 +84,24 @@ class Snapshot:
                 raise ValueError('Snapshot chunk ID does not match its identity')
             if not all(_hash_string(getattr(chunk, f)) for f in ('text_hash', 'metadata_hash', 'embedding_hash')):
                 raise ValueError('Snapshot contains an invalid hash')
-            if chunk.embedding_hash != _digest([chunk.text_hash, self.embedding_model, self.pipeline_id]):
+            if chunk.embedding_input_hash is not None and not _hash_string(chunk.embedding_input_hash):
+                raise ValueError('Snapshot contains an invalid embedding input hash')
+            if chunk.embedding_hash != _digest([chunk.input_hash, self.embedding_model, self.pipeline_id]):
                 raise ValueError('Snapshot embedding hash does not match configuration')
         object.__setattr__(self, 'documents', tuple(sorted(docs)))
         object.__setattr__(self, 'chunks', tuple(sorted(chunks)))
 
     def _payload(self) -> dict[str, Any]:
-        return {'schema_version': 1, 'namespace': self.namespace, 'pipeline_id': self.pipeline_id,
+        chunks = [asdict(chunk) for chunk in self.chunks]
+        version = 1
+        for chunk in chunks:
+            if chunk['embedding_input_hash'] is None:
+                del chunk['embedding_input_hash']
+            else:
+                version = 2
+        return {'schema_version': version, 'namespace': self.namespace, 'pipeline_id': self.pipeline_id,
                 'embedding_model': self.embedding_model, 'documents': [asdict(d) for d in self.documents],
-                'chunks': [asdict(c) for c in self.chunks]}
+                'chunks': chunks}
 
     @property
     def revision(self) -> str:
@@ -103,19 +117,29 @@ class Snapshot:
         version = data['schema_version']
         if type(version) is not int:
             raise ValueError('Snapshot schema_version must be an integer')
-        if version != 1:
-            direction = 'newer than this reader' if version > 1 else 'no migration available'
-            raise ValueError(f'Unsupported snapshot schema version {version}: {direction}; reader supports version 1')
+        if version not in (1, 2):
+            direction = 'newer than this reader' if version > 2 else 'no migration available'
+            raise ValueError(f'Unsupported snapshot schema version {version}: {direction}; reader supports versions 1 and 2')
         if set(data) != {'schema_version', 'namespace', 'pipeline_id', 'embedding_model', 'documents', 'chunks', 'revision'}:
-            raise ValueError('Invalid snapshot schema version 1 fields')
+            raise ValueError('Invalid snapshot schema fields')
         if not isinstance(data['documents'], list) or not isinstance(data['chunks'], list):
             raise ValueError('Snapshot records must be JSON arrays')
+        chunk_fields = {'chunk_id', 'document_id', 'chunk_key', 'text_hash', 'metadata_hash', 'embedding_hash'}
+        allowed_chunk_fields = [chunk_fields]
+        if version == 2:
+            allowed_chunk_fields.append(chunk_fields | {'embedding_input_hash'})
+        for record in data['chunks']:
+            if (not isinstance(record, dict) or set(record) not in allowed_chunk_fields
+                    or ('embedding_input_hash' in record and not _hash_string(record['embedding_input_hash']))):
+                raise ValueError('Invalid snapshot chunk fields')
         try:
             snapshot = cls(data['namespace'], data['pipeline_id'], data['embedding_model'],
                            tuple(DocumentState(**d) for d in data['documents']),
                            tuple(ChunkState(**c) for c in data['chunks']))
         except (TypeError, KeyError) as exc:
             raise ValueError('Invalid snapshot records') from exc
+        if (version == 2) != any(c.embedding_input_hash is not None for c in snapshot.chunks):
+            raise ValueError('Snapshot schema version does not match its records')
         if data['revision'] != snapshot.revision:
             raise ValueError('Snapshot revision mismatch')
         return snapshot
@@ -139,11 +163,14 @@ class Snapshot:
 def build_snapshot(documents: Iterable[DocumentSpec], receipts: Iterable[ExtractionReceipt],
                    chunks: Iterable[Mapping[str, Any]], *, namespace: str, pipeline_id: str,
                    embedding_model: str, policy: AcceptancePolicy | None = None,
+                   embedding_inputs: Mapping[str, str] | None = None,
                    max_tokens: int | None = None, token_counter: Callable[[str], int] | None = None) -> Snapshot:
     """Validate completeness first; invalid batches never become snapshots.
 
     Keep pipeline_id/model identifiers immutable and versioned. Include chunking,
     preprocessing, embedding dimensions and model revision in these identifiers.
+    If supplied, embedding_inputs maps each stable chunk ID to the exact string
+    sent for embedding. Only its digest is persisted.
     """
     documents, receipts, chunks = tuple(documents), tuple(receipts), tuple(chunks)
     report = audit_ingestion(documents, receipts, chunks, policy=policy, namespace=namespace,
@@ -157,9 +184,18 @@ def build_snapshot(documents: Iterable[DocumentSpec], receipts: Iterable[Extract
         if ('namespace' in md and md['namespace'] != namespace) or ((policy or AcceptancePolicy()).require_namespace and 'namespace' not in md):
             raise ValueError('Chunk namespace missing or contradicts snapshot namespace')
         text_hash = _digest(record['text'])
-        states.append(ChunkState(stable_chunk_id(namespace, md['document_id'], record['chunk_key']),
-                                 md['document_id'], record['chunk_key'], text_hash, _digest(md),
-                                 _digest([text_hash, embedding_model, pipeline_id])))
+        chunk_id = stable_chunk_id(namespace, md['document_id'], record['chunk_key'])
+        input_hash = text_hash
+        if embedding_inputs is not None:
+            value = embedding_inputs.get(chunk_id)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError('Each chunk requires a nonblank embedding input string')
+            input_hash = _digest(value)
+        states.append(ChunkState(chunk_id, md['document_id'], record['chunk_key'], text_hash, _digest(md),
+                                 _digest([input_hash, embedding_model, pipeline_id]),
+                                 input_hash if input_hash != text_hash else None))
+    if embedding_inputs is not None and set(embedding_inputs) != {state.chunk_id for state in states}:
+        raise ValueError('embedding_inputs must cover exactly the candidate chunk IDs')
     return Snapshot(namespace, pipeline_id, embedding_model,
                     tuple(DocumentState(d.document_id, d.source_version) for d in documents), tuple(states))
 
@@ -204,10 +240,19 @@ class UpdatePlan:
         if (None if current is None else current.revision) != self.base_revision:
             raise UnsafePlanError('Stale plan: committed snapshot changed; rebuild the plan', code='stale_plan')
 
-    def metrics(self) -> dict[str, Any]:
+    def _deletion_policy_dict(self, *, include_document_id: bool) -> dict[str, Any]:
+        policy = dict(self.deletion_policy)
+        if policy.get('worst_document') is not None:
+            worst = dict(policy['worst_document'])
+            if not include_document_id:
+                worst.pop('document_id', None)
+            policy['worst_document'] = worst
+        return policy
+
+    def metrics(self, *, include_document_id: bool = False) -> dict[str, Any]:
         return dict(documents_in_target=len(self.target.documents), proposed_deletions=len(self.removed),
                     planned_embeddings=len(self.embed_ids), proposed_upserts=len(self.upsert_ids),
-                    retired_documents=len(self.retired_documents), deletion_policy=dict(self.deletion_policy))
+                    retired_documents=len(self.retired_documents), deletion_policy=self._deletion_policy_dict(include_document_id=include_document_id))
 
     def to_dict(self) -> dict[str, Any]:
         return {'schema_version': 1, 'plan_id': self.plan_id, 'base_revision': self.base_revision,
@@ -215,7 +260,7 @@ class UpdatePlan:
                 'changed': list(self.changed), 'unchanged': list(self.unchanged),
                 'removed': list(self.removed), 'embed_ids': list(self.embed_ids),
                 'upsert_ids': list(self.upsert_ids), 'retired_documents': list(self.retired_documents),
-                'preserved_documents': list(self.preserved_documents), 'shrink_allowances': dict(self.shrink_allowances), 'deletion_policy': dict(self.deletion_policy)}
+                'preserved_documents': list(self.preserved_documents), 'shrink_allowances': dict(self.shrink_allowances), 'deletion_policy': self._deletion_policy_dict(include_document_id=True)}
 
 
 def plan_update(previous: Snapshot | None, current: Snapshot, *, retire_documents: Iterable[str] = (),
@@ -223,12 +268,18 @@ def plan_update(previous: Snapshot | None, current: Snapshot, *, retire_document
                 max_removed_chunks: int | None = None,
                 max_shrinking_documents: int | None = None,
                 max_corpus_delete_fraction: float = 0.15,
+                max_total_removed_chunks: int | None = None,
+                expected_source_versions: Mapping[str, str | None] | None = None,
+                source_inventory_complete: bool | None = None,
                 _committed_chunk_count: int | None = None) -> UpdatePlan:
     """Plan a document-scoped replacement, preserving documents absent from current.
 
     Entire document retirement must be explicit. A present document is a complete
-    replacement (enforced by build_snapshot). Metadata-only changes still upsert,
-    but need no new embedding. The returned target is the MERGED inventory.
+    replacement (enforced by build_snapshot). Metadata-only changes upsert and
+    reuse their vectors when the embedding input is unchanged. The target merges all
+    retained documents. Expected versions are the committed versions observed
+    when the job started; None expects the document to be absent. Mark partial
+    listings with source_inventory_complete=False to disallow retirements.
     """
     if not isinstance(current, Snapshot) or (previous is not None and not isinstance(previous, Snapshot)):
         raise TypeError('Use Snapshot objects created by build_snapshot or loaded from trusted state')
@@ -236,7 +287,8 @@ def plan_update(previous: Snapshot | None, current: Snapshot, *, retire_document
         raise ValueError('max_delete_fraction must be in [0, 1]')
     if isinstance(max_corpus_delete_fraction, bool) or not isinstance(max_corpus_delete_fraction, (int, float)) or not math.isfinite(max_corpus_delete_fraction) or not 0 <= max_corpus_delete_fraction <= 1:
         raise ValueError('max_corpus_delete_fraction must be in [0, 1]')
-    for name, batch_limit in [('max_removed_chunks', max_removed_chunks), ('max_shrinking_documents', max_shrinking_documents)]:
+    for name, batch_limit in [('max_removed_chunks', max_removed_chunks), ('max_shrinking_documents', max_shrinking_documents),
+                              ('max_total_removed_chunks', max_total_removed_chunks)]:
         if batch_limit is not None and (type(batch_limit) is not int or batch_limit < 0):
             raise ValueError(f'{name} must be a nonnegative integer or None')
     if isinstance(retire_documents, str):
@@ -249,6 +301,23 @@ def plan_update(previous: Snapshot | None, current: Snapshot, *, retire_document
     retired = set(retired_items)
     old_docs = {} if previous is None else {d.document_id: d for d in previous.documents}
     new_docs = {d.document_id: d for d in current.documents}
+    if source_inventory_complete is not None and type(source_inventory_complete) is not bool:
+        raise ValueError('source_inventory_complete must be a boolean or None')
+    if retired and source_inventory_complete is False:
+        raise UnsafePlanError('An incomplete source inventory cannot authorize retirements',
+                              code='incomplete_source_inventory')
+    if expected_source_versions is not None:
+        if not isinstance(expected_source_versions, Mapping):
+            raise ValueError('expected_source_versions must map document IDs to committed versions')
+        for doc_id, expected in expected_source_versions.items():
+            if doc_id not in new_docs and doc_id not in retired:
+                raise ValueError('Expected source versions must name documents updated or retired by the plan')
+            if expected is not None:
+                _name(expected, 'expected source version')
+            committed = old_docs.get(doc_id)
+            if (None if committed is None else committed.source_version) != expected:
+                raise UnsafePlanError('Committed source version changed before planning',
+                                      code='source_version_mismatch', metrics={'document_id': doc_id})
     if retired - old_docs.keys():
         raise UnsafePlanError('Cannot retire documents absent from the committed inventory', code='unknown_retirement')
     if retired & new_docs.keys():
@@ -297,8 +366,11 @@ def plan_update(previous: Snapshot | None, current: Snapshot, *, retire_document
                 code='per_document_deletion', metrics=metrics)
         utilization = fraction / limit
         if utilization > worst_utilization:
-            worst_document = metrics
+            worst_document = tuple(metrics.items())
             worst_utilization = utilization
+    if max_total_removed_chunks is not None and len(removed) > max_total_removed_chunks:
+        raise UnsafePlanError('Total removed chunks exceed limit', code='max_total_removed_chunks',
+                              metrics={'observed': len(removed), 'limit': max_total_removed_chunks})
     # These are plan-local budgets, independent of the per-document fraction.
     # Count documents losing ANY old IDs, including replacement identity churn.
     ordinary_counts = {d: n for d, n in removed_counts.items() if d not in allowances}
@@ -323,7 +395,7 @@ def plan_update(previous: Snapshot | None, current: Snapshot, *, retire_document
                                                 removed_chunks=ordinary_removed, committed_chunks=denominator))
     effective = dict(per_document_fraction=max_delete_fraction, corpus_fraction=max_corpus_delete_fraction,
                      max_removed_chunks=max_removed_chunks, max_shrinking_documents=max_shrinking_documents,
-                     committed_chunks=committed_count, exempt_chunks=exempt_count,
+                     max_total_removed_chunks=max_total_removed_chunks, committed_chunks=committed_count, exempt_chunks=exempt_count,
                      ordinary_committed_chunks=denominator, ordinary_removed_chunks=ordinary_removed,
                      corpus_observed_fraction=corpus_fraction, worst_document=worst_document,
                      shrinking_documents=len(ordinary_counts), proposed_deletions=len(removed),
@@ -346,7 +418,7 @@ def audit_plan_embeddings(plan: UpdatePlan, embeddings: Iterable[Mapping[str, An
     """Check plan coverage and recorded model/pipeline/input provenance.
 
     Each record requires chunk_id, vector, embedding_model, pipeline_id and
-    input_hash (the exact input text hash in the target ChunkState). These labels
+    input_hash (the exact embedding input hash in the target ChunkState). These labels
     are trusted producer declarations, not proof of which model generated a vector.
     mode='embed' covers new embeddings; mode='upsert' covers all final payloads.
     """
@@ -367,7 +439,7 @@ def audit_plan_embeddings(plan: UpdatePlan, embeddings: Iterable[Mapping[str, An
         if state is None:
             continue
         for field, value in [('embedding_model', plan.target.embedding_model),
-                             ('pipeline_id', plan.target.pipeline_id), ('input_hash', state.text_hash)]:
+                             ('pipeline_id', plan.target.pipeline_id), ('input_hash', state.input_hash)]:
             if record.get(field) != value:
                 findings.append(Finding('embedding_provenance_mismatch', 'error',
                                         f'{field} does not match the planned embedding input.', state.document_id,

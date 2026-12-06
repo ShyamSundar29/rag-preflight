@@ -24,7 +24,10 @@ preserves safety meaning; otherwise they reject the file. Unknown newer versions
 fail with the version number and reader capability so an older binary cannot
 misinterpret new fields. Version 1 portable snapshots have an exact field set
 and revision hash; unknown extra fields in version 1 remain invalid. The current
-reader supports snapshot version 1 only. SQLite ledger schema 1 migrates to 2
+reader supports versions 1 and 2. Unchanged text-input fingerprints retain the
+version 1 encoding and revision. Version 2 adds a per-chunk hash for custom
+embedding input. Upgrade all readers before enabling custom inputs, including
+readers of SQLite ledgers that embed those snapshot records. SQLite ledger schema 1 migrates to 2
 atomically; use a backup before opening an older ledger. Warning-baseline
 schema 1 retains original strict fingerprint semantics when read by schema 2.
 No future schema migration is promised until it is implemented and tested.

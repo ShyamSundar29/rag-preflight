@@ -148,9 +148,9 @@ class ReingestionTests(unittest.TestCase):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 Snapshot.from_dict(data)
         newer = current.to_dict()
-        newer['schema_version'] = 2
+        newer['schema_version'] = 3
         newer['future_field'] = 'introduced by a future writer'
-        with self.assertRaisesRegex(ValueError, 'version 2: newer than this reader'):
+        with self.assertRaisesRegex(ValueError, 'version 3: newer than this reader'):
             Snapshot.from_dict(newer)
         older = current.to_dict()
         older['schema_version'] = 0

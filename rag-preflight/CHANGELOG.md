@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Keep plan headroom immutable and omit document IDs from default metrics.
+- Verify committed ledger revision and totals against the latest commit.
+- Add opt-in source version expectations, partial inventory retirement protection,
+  and a total removal limit that includes scoped shrink and retirement.
+- Track custom embedding input fingerprints while preserving existing text-only
+  snapshots and stable chunk IDs.
+
 - Add opt-in `AcceptancePolicy.require_coverage` to reject unknown source coverage.
 - Add stable `UnsafePlanError.code` values and structured `metrics`. Guard error
   wording may change. Automation should use the code.

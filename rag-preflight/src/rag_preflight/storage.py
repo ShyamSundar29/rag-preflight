@@ -213,7 +213,7 @@ class SQLiteSnapshotStore:
                     findings.append(Finding('ledger_integrity', 'error', str(row[0])))
             state = self._state()
             if state is not None and (any(not isinstance(v, str) or not v.strip() for v in state[:3]) or
-                                      len(state[3]) != 64 or any(c not in '0123456789abcdef' for c in state[3])):
+                                      not isinstance(state[3], str) or len(state[3]) != 64 or any(c not in '0123456789abcdef' for c in state[3])):
                 findings.append(Finding('ledger_state', 'error', 'Invalid ledger identity or revision token.'))
             for doc_id, blob, count in self._db.execute('SELECT document_id,snapshot,chunk_count FROM documents ORDER BY document_id'):
                 try:
@@ -221,7 +221,18 @@ class SQLiteSnapshotStore:
                 except (ValueError, TypeError, KeyError, AttributeError, OverflowError) as exc:
                     findings.append(Finding('ledger_document_corrupt', 'error',
                         f'Stored document verification failed ({type(exc).__name__}).', document_id=doc_id))
-        return ValidationReport(tuple(findings), ('sqlite_integrity', 'all_document_revisions', 'ledger_identity', 'stored_chunk_counts'))
+            latest = self._db.execute(
+                'SELECT revision,after_chunks FROM commits ORDER BY sequence DESC LIMIT 1').fetchone()
+            checks_skipped = ()
+            if latest is None:
+                checks_skipped = ('latest_commit_inventory',)
+            elif state is None or (state[3], self.counts()['chunks']) != latest:
+                findings.append(Finding('ledger_commit_mismatch', 'error',
+                                        'Ledger revision or chunk count disagrees with the latest commit.'))
+        checks = ('sqlite_integrity', 'all_document_revisions', 'ledger_identity', 'stored_chunk_counts')
+        if not checks_skipped:
+            checks += ('latest_commit_inventory',)
+        return ValidationReport(tuple(findings), checks, checks_skipped=checks_skipped)
 
     def _load_scope(self, ids: Iterable[str], state: tuple[str, str, str, str]) -> Snapshot:
         docs: list[DocumentState] = []
@@ -248,7 +259,10 @@ class SQLiteSnapshotStore:
              allow_shrink: Mapping[str, float] | None = None,
              max_removed_chunks: int | None = None,
              max_shrinking_documents: int | None = None,
-             max_corpus_delete_fraction: float = 0.15) -> StoredPlan:
+             max_corpus_delete_fraction: float = 0.15,
+             max_total_removed_chunks: int | None = None,
+             expected_source_versions: Mapping[str, str | None] | None = None,
+             source_inventory_complete: bool | None = None) -> StoredPlan:
         if isinstance(retire_documents, str):
             raise ValueError('retire_documents must be an iterable of IDs')
         retired = tuple(retire_documents)
@@ -270,6 +284,9 @@ class SQLiteSnapshotStore:
                                  max_removed_chunks=max_removed_chunks,
                                  max_shrinking_documents=max_shrinking_documents,
                                  max_corpus_delete_fraction=max_corpus_delete_fraction,
+                                 max_total_removed_chunks=max_total_removed_chunks,
+                                 expected_source_versions=expected_source_versions,
+                                 source_inventory_complete=source_inventory_complete,
                                  _committed_chunk_count=self.counts()['chunks'])
             return StoredPlan(None if state is None else state[3], update,
                               None if previous is None else previous.revision)
@@ -309,7 +326,7 @@ class SQLiteSnapshotStore:
             revision = _digest([plan.base_revision, plan.plan_id])
             self._db.execute('INSERT INTO state VALUES(1,?,?,?,?) ON CONFLICT(id) DO UPDATE SET namespace=excluded.namespace,pipeline_id=excluded.pipeline_id,embedding_model=excluded.embedding_model,revision=excluded.revision',
                              (update.target.namespace, update.target.pipeline_id, update.target.embedding_model, revision))
-            policy = dict(update.deletion_policy)
+            policy = update.metrics(include_document_id=True)['deletion_policy']
             removed = len(update.removed)
             # Unknown categories stay unverified for manually constructed legacy
             # plans; do not invent ordinary/exempt classification from totals.

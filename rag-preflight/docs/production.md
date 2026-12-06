@@ -306,3 +306,24 @@ Successful plan JSON includes the document closest to its applicable deletion
 limit and the observed ordinary corpus deletion fraction under `deletion_policy`.
 Use `rag-preflight plan PREVIOUS CURRENT --headroom` for a readable summary on
 stderr. A corpus fraction of null means there are no ordinary committed chunks.
+
+
+### Source freshness and retirement
+
+Capture each affected document's committed source version before starting
+extraction. Pass it to planning as `expected_source_versions`. A value of
+`None` expects a new document. Supply an expectation for every update and
+retirement that needs this protection. The comparison uses equality on opaque
+version tokens. On a mismatch, fetch the source again before retrying. Keep the
+application's existing lock or generation check across vector writes.
+
+Mark partial listings with `source_inventory_complete=False`. Derive
+retirements only after the connector verifies pagination and scope. The planner
+uses that caller-supplied status. Set `max_total_removed_chunks` to put one
+ceiling on ordinary removals, scoped shrink and retirements together.
+
+For title-prefixed or otherwise transformed embeddings, pass `embedding_inputs`
+to `build_snapshot` as a mapping from stable chunk ID to the exact string sent
+to the embedding provider. Use the same strings when embedding and record their
+hashes in provenance. Candidate snapshots store hashes only. When the input
+differs from chunk text, the snapshot uses schema 2.

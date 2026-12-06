@@ -138,6 +138,9 @@ def workflow_main(argv: list[str]) -> int:
     planner.add_argument('--error-json', action='store_true', help='Write structured guard rejections to stderr')
     planner.add_argument('--retire', nargs='*', default=[])
     planner.add_argument('--max-delete-fraction', type=float, default=0.25)
+    planner.add_argument('--max-total-removed-chunks', type=int, help='Limit all proposed removals')
+    planner.add_argument('--expected-source-versions', type=json.loads, help='JSON mapping of document IDs to committed versions')
+    planner.add_argument('--source-inventory-incomplete', action='store_true', help='Disallow retirements from a partial listing')
     planner.add_argument('--max-removed-chunks', type=int, default=None)
     planner.add_argument('--max-shrinking-documents', type=int, default=None)
     planner.add_argument('--max-corpus-delete-fraction', type=float, default=.15)
@@ -150,9 +153,12 @@ def workflow_main(argv: list[str]) -> int:
                                  max_delete_fraction=args.max_delete_fraction, allow_shrink=args.allow_shrink,
                                  max_removed_chunks=args.max_removed_chunks,
                                  max_shrinking_documents=args.max_shrinking_documents,
-                                 max_corpus_delete_fraction=args.max_corpus_delete_fraction)
+                                 max_corpus_delete_fraction=args.max_corpus_delete_fraction,
+                                 max_total_removed_chunks=args.max_total_removed_chunks,
+                                 expected_source_versions=args.expected_source_versions,
+                                 source_inventory_complete=False if args.source_inventory_incomplete else None)
             if args.headroom:
-                policy = result.metrics()['deletion_policy']
+                policy = result.metrics(include_document_id=True)['deletion_policy']
                 worst = policy['worst_document']
                 document = ('no document removals' if worst is None else
                             f"{worst['document_id']!r} at {worst['observed']:.1%} (limit {worst['limit']:.1%})")
