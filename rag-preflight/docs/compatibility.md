@@ -1,4 +1,4 @@
-# Public contracts and stored-format policy (0.1.0)
+# Public contracts and stored-format policy (0.2.0)
 
 The supported Python API is the set exported by `rag_preflight.__all__` and
 documented in [API notes](api.md). Documented CLI commands, exit codes, JSON

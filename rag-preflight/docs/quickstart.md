@@ -1,4 +1,4 @@
-# Quickstart (0.1.0)
+# Quickstart (0.2.0)
 
 Install RAG Preflight from PyPI:
 
@@ -10,7 +10,7 @@ To test a local checkout, build the wheel from the library directory
 with `python -m build --outdir /path/to/artifacts` and install it locally:
 
 ```sh
-python -m pip install --force-reinstall --no-deps /path/to/artifacts/rag_ingestion_preflight-0.1.0-py3-none-any.whl
+python -m pip install --force-reinstall --no-deps /path/to/artifacts/rag_ingestion_preflight-0.2.0-py3-none-any.whl
 ```
 
 Run these examples from the library directory:
@@ -82,8 +82,8 @@ failure recovery and access controls belong to your application; use the
 [production integration contract](production.md).
 
 
-When replacing a locally built 0.1.0 wheel, use `--force-reinstall` if another
-0.1.0 build is already installed. Python
+When replacing a locally built 0.2.0 wheel, use `--force-reinstall` if another
+0.2.0 build is already installed. Python
 chunk JSON is now compact by default;
 request `report.to_dict(detailed=True)` for individual findings. For SQLite rolling
 deletion visibility run `ledger.deletion_summary(last_commits=4)` after commit;

@@ -1,4 +1,4 @@
-# Production integration contract — 0.1.0
+# Production integration contract — 0.2.0
 
 This library validates inputs and creates advisory plans. The application owns
 source authenticity, authorization, provider calls, vector writes, concurrency and

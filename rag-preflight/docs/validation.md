@@ -1,4 +1,23 @@
-# Validation record — 0.1.0
+# Validation record
+
+## 0.2.0 candidate — 2026-12-11
+
+On Python 3.12, the wheel and source archive built from candidate commit
+`0df7c59` passed `twine check --strict`. A clean wheel installation reported
+version 0.2.0, passed CLI help and the safe re-ingestion example, and had no
+required runtime dependencies. With the NumPy, PDF and Office extras installed,
+the suite ran 203 tests with 200 passes and 3 skips. Mypy passed all 17 source
+files.
+
+[Core CI for that candidate](https://github.com/ShyamSundar29/rag-preflight/actions/runs/48853989502)
+passed. The corresponding reference-app workflow exposed a dependency pin to
+core 0.1.0. The shared reference package now declares compatibility with
+core 0.2.x. Verify both workflows on the review branch before approval.
+
+## 0.1.0 historical validation
+
+The following entries preserve the results of the 0.1.0 runs. The public
+distribution is `rag-ingestion-preflight`.
 
 ## 2026-11-19 release verification
 
@@ -48,7 +67,7 @@ must pass the same checks after push.
 
 The core source and wheel distributions were rebuilt outside the repository using
 Python 3.12. `twine check --strict` passed both artifacts. The wheel installed with
-`--no-deps` into a new environment containing only pip and `rag-preflight==0.1.0`;
+`--no-deps` into a new environment containing only pip and the historical staging distribution;
 isolated import, metadata/version checks, `pip check`, top-level help, no-argument
 exit 2 and an intentional chunk-audit rejection exit 1 all passed. Wheel metadata
 contains the Repository, Documentation, Issues and Changelog URLs, Python 3.10–3.14
