@@ -1,7 +1,7 @@
 # RAG Preflight
 
 Catch missing documents and pages, and block unsafe re-ingestion before your
-application writes to its vector store. **Version 0.1.0.** Python 3.10+. MIT license.
+application writes to its vector store. **Version 0.2.0.** Python 3.10+. MIT license.
 The core has no third-party runtime dependencies and makes no network calls.
 
 RAG Preflight validates source coverage, chunk integrity, embedding declarations,
@@ -96,10 +96,21 @@ wheel explicitly:
 ```bash
 python -m pip install build
 python -m build --outdir ../artifacts
-python -m pip install ../artifacts/rag_ingestion_preflight-0.1.0-py3-none-any.whl
+python -m pip install ../artifacts/rag_ingestion_preflight-0.2.0-py3-none-any.whl
 ```
 
 The build command writes the wheel to the ignored `artifacts` directory.
+
+## Upgrading from 0.1.0
+
+Version 0.2.0 reads the published 0.1.0 snapshots and SQLite ledgers. Text-only
+snapshots retain schema 1 and their stable chunk IDs. If custom embedding input
+differs from chunk text, the snapshot uses schema 2. Upgrade all readers,
+including readers of SQLite ledgers, before enabling custom inputs.
+
+Automation should branch on `UnsafePlanError.code` because the human-readable
+message can change. Default plan metrics omit document IDs. For the new coverage
+and deletion settings, see the [production guide](docs/production.md).
 
 ## Capabilities
 
@@ -263,8 +274,9 @@ report = audit_plan_embeddings(plan, embedding_records, dimensions=1536, mode="e
 report.raise_for_errors()
 ```
 
-`input_hash` is the exact text fingerprint stored in the corresponding target
-ChunkState.text_hash. `mode="embed"` covers exactly `plan.embed_ids`;
+`input_hash` is the fingerprint of the exact embedding input, available on the target
+`ChunkState.input_hash`. When the embedding input is the chunk text, it matches
+`ChunkState.text_hash`. `mode="embed"` covers exactly `plan.embed_ids`;
 `mode="upsert"` covers all `plan.upsert_ids`, including reused vectors. The latter
 must also be validated before uploading. These checks validate producer declarations,
 not mathematical proof of which model created a vector. Capture provenance where

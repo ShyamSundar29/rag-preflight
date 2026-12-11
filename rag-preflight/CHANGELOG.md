@@ -1,20 +1,22 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - Keep plan headroom immutable and omit document IDs from default metrics.
 - Verify committed ledger revision and totals against the latest commit.
 - Add opt-in source version expectations, partial inventory retirement protection,
   and a total removal limit that includes scoped shrink and retirement.
 - Track custom embedding input fingerprints while preserving existing text-only
-  snapshots and stable chunk IDs.
-
+  snapshots and stable chunk IDs. Custom inputs that differ from chunk text
+  use snapshot schema 2 and require upgraded readers.
 - Add opt-in `AcceptancePolicy.require_coverage` to reject unknown source coverage.
 - Add stable `UnsafePlanError.code` values and structured `metrics`. Guard error
   wording may change. Automation should use the code.
 - Add deletion headroom to plan JSON and optional `plan --headroom` and
   `plan --error-json` output on stderr.
 - Record the source manifest SHA-256 in new reference-app run evidence.
+- Test compatibility against snapshots and deletion history produced by the
+  published 0.1.0 wheel.
 
 ## 0.1.0
 

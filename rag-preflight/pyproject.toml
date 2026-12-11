@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rag-ingestion-preflight"
-version = "0.1.0"
+version = "0.2.0"
 description = "Validate RAG source completeness, embeddings, and safe document re-ingestion"
 authors = [{name = "Shyam Sundar Domakonda"}]
 keywords = ["rag", "ingestion", "embeddings", "validation", "vector-database"]

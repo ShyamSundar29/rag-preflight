@@ -11,7 +11,7 @@ from .reingestion import (
 
 from .storage import SQLiteSnapshotStore, StoredPlan
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 __all__ = [
     "AuditReport", "Issue", "audit_chunks", "AcceptancePolicy", "DocumentSpec",
     "ExtractionReceipt", "Finding", "ValidationError", "ValidationReport",
