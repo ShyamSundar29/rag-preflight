@@ -1,6 +1,7 @@
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
 
@@ -26,7 +27,7 @@ class ProductionRegressionTests(unittest.TestCase):
             with SQLiteSnapshotStore(path) as store:
                 store.commit(store.plan(snap(document(), document('other'))))
                 self.assertTrue(store.verify().passed)
-            with sqlite3.connect(path) as db:
+            with closing(sqlite3.connect(path)) as db, db:
                 db.execute('DELETE FROM documents WHERE document_id=?', ('other',))
             with SQLiteSnapshotStore(path) as store:
                 report = store.verify()

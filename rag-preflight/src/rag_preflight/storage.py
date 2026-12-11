@@ -223,13 +223,13 @@ class SQLiteSnapshotStore:
                         f'Stored document verification failed ({type(exc).__name__}).', document_id=doc_id))
             latest = self._db.execute(
                 'SELECT revision,after_chunks FROM commits ORDER BY sequence DESC LIMIT 1').fetchone()
-            checks_skipped = ()
+            checks_skipped: tuple[str, ...] = ()
             if latest is None:
                 checks_skipped = ('latest_commit_inventory',)
             elif state is None or (state[3], self.counts()['chunks']) != latest:
                 findings.append(Finding('ledger_commit_mismatch', 'error',
                                         'Ledger revision or chunk count disagrees with the latest commit.'))
-        checks = ('sqlite_integrity', 'all_document_revisions', 'ledger_identity', 'stored_chunk_counts')
+        checks: tuple[str, ...] = ('sqlite_integrity', 'all_document_revisions', 'ledger_identity', 'stored_chunk_counts')
         if not checks_skipped:
             checks += ('latest_commit_inventory',)
         return ValidationReport(tuple(findings), checks, checks_skipped=checks_skipped)

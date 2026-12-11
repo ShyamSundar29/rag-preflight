@@ -314,8 +314,8 @@ def plan_update(previous: Snapshot | None, current: Snapshot, *, retire_document
                 raise ValueError('Expected source versions must name documents updated or retired by the plan')
             if expected is not None:
                 _name(expected, 'expected source version')
-            committed = old_docs.get(doc_id)
-            if (None if committed is None else committed.source_version) != expected:
+            committed_state = old_docs.get(doc_id)
+            if (None if committed_state is None else committed_state.source_version) != expected:
                 raise UnsafePlanError('Committed source version changed before planning',
                                       code='source_version_mismatch', metrics={'document_id': doc_id})
     if retired - old_docs.keys():

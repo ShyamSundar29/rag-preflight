@@ -1,6 +1,7 @@
 import hashlib
 import json
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 from shutil import copyfile
 from tempfile import TemporaryDirectory
@@ -28,7 +29,7 @@ class ReleaseCompatibilityTests(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             ledger_path = Path(tmp) / 'ledger.db'
             copyfile(root / 'ledger.db', ledger_path)
-            with sqlite3.connect(ledger_path) as database:
+            with closing(sqlite3.connect(ledger_path)) as database:
                 self.assertEqual(database.execute('PRAGMA user_version').fetchone()[0], 2)
             with SQLiteSnapshotStore(ledger_path) as ledger:
                 self.assertTrue(ledger.verify().passed)
@@ -42,7 +43,7 @@ class ReleaseCompatibilityTests(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / 'history.db'
             copyfile(source, path)
-            with sqlite3.connect(path) as database:
+            with closing(sqlite3.connect(path)) as database:
                 self.assertEqual(database.execute('PRAGMA user_version').fetchone()[0], 2)
             with SQLiteSnapshotStore(path) as ledger:
                 self.assertTrue(ledger.verify().passed)
