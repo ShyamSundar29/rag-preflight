@@ -9,10 +9,15 @@ required runtime dependencies. With the NumPy, PDF and Office extras installed,
 the suite ran 203 tests with 200 passes and 3 skips. Mypy passed all 17 source
 files.
 
-[Core CI for that candidate](https://github.com/ShyamSundar29/rag-preflight/actions/runs/48853989502)
-passed. The corresponding reference-app workflow exposed a dependency pin to
-core 0.1.0. The shared reference package now declares compatibility with
-core 0.2.x. Verify both workflows on the review branch before approval.
+Core CI passed on `0df7c59`. The reference-app workflow for that commit
+exposed a dependency pin to core 0.1.0. Commit `2c25d86` updated the shared
+reference package to accept core 0.2.x. The wheel and source archive were
+rebuilt from `2c25d86` and both passed `twine check --strict`. The clean-install
+test results above are from `0df7c59`.
+
+Both [core CI](https://github.com/ShyamSundar29/rag-preflight/actions/runs/48857275854)
+and [reference-app CI](https://github.com/ShyamSundar29/rag-preflight/actions/runs/48857275878)
+passed on `2c25d86`.
 
 ## 0.1.0 historical validation
 
@@ -242,7 +247,7 @@ Regression tests cover the initial-population window adjustment, genuine zero
 baselines, later retirement and repopulation, legacy history origins, and read-only
 CLI inspection without creation or migration. The current 169-test build has not
 been runtime-tested locally on Python 3.10; the independent result above applies
-to the preceding 162-test build. Version 0.1.0 remains unreleased.
+to the preceding 162-test build. Version 0.1.0 was still unreleased at the time of this run.
 
 Installed-wheel verification also executed 169 tests: 162 passed, 7 optional
 checks skipped. The isolated import resolves to site-packages, pip check passes,
@@ -260,7 +265,7 @@ verification of that build, not a local runtime check of the four new CLI tests.
 CLI discovery adds regression coverage for top-level help, each command's help,
 unknown commands, explicit chunks and legacy file invocation compatibility.
 Extensionless missing bare input names now require chunks INPUT or ./INPUT to
-distinguish them from command names. Version 0.1.0 remains unreleased.
+distinguish them from command names. Version 0.1.0 was still unreleased at the time of this run.
 
 Local CPython 3.14.6 validation passed all 173 tests with optional integrations.
 The isolated dependency-free installed wheel passed 166 tests and skipped 7
