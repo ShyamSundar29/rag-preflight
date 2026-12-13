@@ -10,6 +10,11 @@ documented deprecation and migration path. Deprecation will be announced in the
 changelog and retained for at least one minor release where feasible. An error
 will not silently become suppressible by a warning baseline.
 
+The public keyword-only options of `plan_update` are provisional while the
+guard set stabilizes. A future minor release may consolidate these options
+into a policy object without the usual deprecation period. Applications that
+rely on the current signature should pin to the 0.2.x series.
+
 The initial deletion defaults are 25% per document and 15% for ordinary
 corpus-wide removals, with no default absolute ceilings. They are configurable
 starting policies, **not** universal safety guarantees. Published defaults will
