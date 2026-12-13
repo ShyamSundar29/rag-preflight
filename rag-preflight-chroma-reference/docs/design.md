@@ -7,7 +7,7 @@ adapter and local configuration. The shared package is outside the dependency-
 free RAG Preflight library core.
 
 This project is an executable integration, not a second library feature set. It
-consumes the 0.1.0 RAG Preflight package. The library's separate folder-check
+consumes the RAG Preflight 0.2.x package. The library's separate folder-check
 helpers and optional Office extras do not add OpenAI or Chroma to its core.
 
 ## Requirements trace

@@ -190,7 +190,7 @@ The isolated installed-wheel run executed 151 tests: 144 passed, 7 optional chec
 skipped. Package import path was verified to point into that environment, with no
 source-tree/PYTHONPATH fallback. The installed console entry point produced the
 compact summary and expected rejection status on the intentional failure example.
-Source and wheel distributions remain unreleased and were not uploaded anywhere.
+At the time of this verification, the source and wheel distributions had not been uploaded.
 
 
 ## Final review update verification
